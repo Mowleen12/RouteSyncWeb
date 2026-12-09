@@ -63,93 +63,116 @@ export function OlaMapView({
 
   // Initialize MapLibre GL with secure server-proxied Ola Maps vector style
   useEffect(() => {
-    if (!useLiveOlaTiles || !containerRef.current || !token) return;
+    const container = containerRef.current;
+    if (!useLiveOlaTiles || !container || !token) return;
 
     let disposed = false;
+    let map: maplibregl.Map | null = null;
     setMapReady(false);
     setMapErrorStatus(null);
 
-    try {
-      const map = new maplibregl.Map({
-        container: containerRef.current,
-        style: '/api/olamaps/style',
-        center: [77.402, 28.522],
-        zoom: mode === 'overview' ? 10.7 : 11.2,
-        attributionControl: false,
-        transformRequest: (url: string) => {
-          if (url.startsWith('/api/olamaps/') || url.includes('/api/olamaps/')) {
-            return {
-              url,
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-            };
+    const loadMap = async () => {
+      try {
+        const styleResponse = await fetch('/api/olamaps/style', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!styleResponse.ok) {
+          if (!disposed) {
+            setMapErrorStatus(`HTTP ${styleResponse.status}`);
+            setMapFailed(true);
           }
-          return { url };
-        },
-      });
-
-      map.on('load', () => {
-        if (disposed) return;
-        setMapReady(true);
-
-        if (!map.getSource('routesync-corridor')) {
-          map.addSource('routesync-corridor', {
-            type: 'geojson',
-            data: {
-              type: 'Feature',
-              properties: {},
-              geometry: {
-                type: 'LineString',
-                coordinates: activeRouteCoords,
-              },
-            },
-          });
-
-          map.addLayer({
-            id: 'routesync-corridor-casing',
-            type: 'line',
-            source: 'routesync-corridor',
-            layout: { 'line-cap': 'round', 'line-join': 'round' },
-            paint: {
-              'line-color': '#171A19',
-              'line-width': 6,
-            },
-          });
-
-          map.addLayer({
-            id: 'routesync-corridor-lime',
-            type: 'line',
-            source: 'routesync-corridor',
-            layout: { 'line-cap': 'round', 'line-join': 'round' },
-            paint: {
-              'line-color': '#D4F36A',
-              'line-width': 3,
-            },
-          });
+          return;
         }
-      });
 
-      map.on('error', (event) => {
+        const style = await styleResponse.json();
+        if (disposed) return;
+
+        map = new maplibregl.Map({
+          container,
+          style,
+          center: [77.402, 28.522],
+          zoom: mode === 'overview' ? 10.7 : 11.2,
+          attributionControl: false,
+          transformRequest: (url: string) => {
+            if (url.startsWith('/api/olamaps/') || url.includes('/api/olamaps/')) {
+              return {
+                url,
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              };
+            }
+            return { url };
+          },
+        });
+
+        map.on('load', () => {
+          if (disposed || !map) return;
+          setMapReady(true);
+
+          if (!map.getSource('routesync-corridor')) {
+            map.addSource('routesync-corridor', {
+              type: 'geojson',
+              data: {
+                type: 'Feature',
+                properties: {},
+                geometry: {
+                  type: 'LineString',
+                  coordinates: activeRouteCoords,
+                },
+              },
+            });
+
+            map.addLayer({
+              id: 'routesync-corridor-casing',
+              type: 'line',
+              source: 'routesync-corridor',
+              layout: { 'line-cap': 'round', 'line-join': 'round' },
+              paint: {
+                'line-color': '#171A19',
+                'line-width': 6,
+              },
+            });
+
+            map.addLayer({
+              id: 'routesync-corridor-lime',
+              type: 'line',
+              source: 'routesync-corridor',
+              layout: { 'line-cap': 'round', 'line-join': 'round' },
+              paint: {
+                'line-color': '#D4F36A',
+                'line-width': 3,
+              },
+            });
+          }
+        });
+
+        map.on('error', (event) => {
+          if (!disposed) {
+            const statusMatch = event.error.message.match(/\b([45]\d\d)\b/);
+            setMapErrorStatus(statusMatch ? `HTTP ${statusMatch[1]}` : 'network or tile error');
+            setMapFailed(true);
+          }
+        });
+
+        mapRef.current = map;
+      } catch {
         if (!disposed) {
-          const statusMatch = event.error.message.match(/\b([45]\d\d)\b/);
-          setMapErrorStatus(statusMatch ? `HTTP ${statusMatch[1]}` : 'network or style error');
+          setMapErrorStatus('network or invalid style response');
           setMapFailed(true);
         }
-      });
+      }
+    };
 
-      mapRef.current = map;
+    void loadMap();
 
-      return () => {
-        disposed = true;
-        markersRef.current.forEach((m) => m.remove());
-        markersRef.current = [];
-        map.remove();
-        mapRef.current = null;
-      };
-    } catch {
-      setMapFailed(true);
-    }
+    return () => {
+      disposed = true;
+      markersRef.current.forEach((m) => m.remove());
+      markersRef.current = [];
+      map?.remove();
+      mapRef.current = null;
+    };
   }, [useLiveOlaTiles, token, mode]);
 
   // Update GeoJSON route polyline dynamically when routeCoordinates change
