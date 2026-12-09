@@ -21,7 +21,7 @@ export default async function handler(req: Request, res: Response): Promise<void
     if (!res.headersSent) {
       const message = error instanceof Error ? error.message : '';
       const setupError =
-        message === 'The RouteSync Supabase schema migration has not been applied.' ||
+        message.startsWith('RouteSync Supabase workspace table is unavailable') ||
         message.startsWith('Vercel requires SUPABASE_URL,');
       res.status(setupError ? 503 : 500).json({
         error: setupError ? message : 'RouteSync API failed to initialize.',

@@ -11,6 +11,7 @@ import {
   computeAnalytics,
   emitRealtime,
   getSupabaseStatus,
+  getWorkspaceStorageErrorCode,
   hashPassword,
   isWorkspaceStorageReady,
   persistStoreToSupabase,
@@ -136,7 +137,10 @@ export async function createApp(): Promise<Express> {
 
   await syncFromSupabaseIfConfigured();
   if (process.env.VERCEL && !isWorkspaceStorageReady()) {
-    throw new Error('The RouteSync Supabase schema migration has not been applied.');
+    const errorCode = getWorkspaceStorageErrorCode() || 'unknown';
+    throw new Error(
+      `RouteSync Supabase workspace table is unavailable (Supabase error ${errorCode}). Verify the migration ran in the configured project and that Supabase API access is available.`
+    );
   }
   if (!process.env.VERCEL) {
     startTelemetryLoop();

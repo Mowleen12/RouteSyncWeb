@@ -834,9 +834,14 @@ function createInitialState(): StoreState {
 export const store: StoreState = createInitialState();
 
 let workspaceTableReady = false;
+let workspaceStorageErrorCode: string | null = null;
 
 export function isWorkspaceStorageReady(): boolean {
   return workspaceTableReady;
+}
+
+export function getWorkspaceStorageErrorCode(): string | null {
+  return workspaceStorageErrorCode;
 }
 
 type RealtimeListener = (event: string, data: unknown) => void;
@@ -1193,6 +1198,7 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (!supabase) {
     workspaceTableReady = false;
+    workspaceStorageErrorCode = 'supabase-client-unavailable';
     return;
   }
 
@@ -1203,6 +1209,7 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
       .limit(2000);
     if (!persistedError && Array.isArray(persistedRows)) {
       workspaceTableReady = true;
+      workspaceStorageErrorCode = null;
       store.supabaseTablesReady = true;
       const hasPersistedWorkspace = persistedRows.some(
         (row) => String((row as Record<string, unknown>).record_type || '') === 'meta'
@@ -1237,9 +1244,11 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
       }
     } else if (persistedError) {
       workspaceTableReady = false;
-      if (persistedError.code !== '42P01') {
-        console.error('Supabase workspace sync warning:', persistedError.message);
-      }
+      workspaceStorageErrorCode = persistedError.code || 'unknown';
+      console.error('Supabase workspace sync warning:', {
+        code: persistedError.code,
+        message: persistedError.message,
+      });
     }
 
     // 1. Pull real Auth users from Supabase Auth Admin API
@@ -1333,6 +1342,12 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
       }
     }
   } catch (err) {
+    workspaceTableReady = false;
+    const errorCode =
+      typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
+        ? err.code
+        : 'unknown';
+    workspaceStorageErrorCode = errorCode;
     console.error('Supabase initial sync warning:', err);
   }
 }
