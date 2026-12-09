@@ -29,12 +29,25 @@ export function AdminLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const responseText = await res.text();
+      let data: { error?: string; token?: string; user?: AppUser };
+      try {
+        data = JSON.parse(responseText) as typeof data;
+      } catch {
+        throw new Error(
+          res.ok
+            ? 'The sign-in service returned an unexpected response. Please try again later.'
+            : `The sign-in service is unavailable (HTTP ${res.status}). Please try again later.`
+        );
+      }
       if (!res.ok) {
         throw new Error(data.error || 'Authentication failed');
       }
+      if (!data.token || !data.user) {
+        throw new Error('The sign-in service returned an incomplete response. Please try again later.');
+      }
       setSuccessMsg('Credentials verified for Sharda University. Redirecting to Overview...');
-      setSession(data.token, data.user as AppUser);
+      setSession(data.token, data.user);
       await refreshBootstrapStatus();
       showToast('success', `Signed in as ${data.user.name}`);
       navigate('/overview');

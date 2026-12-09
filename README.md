@@ -13,7 +13,7 @@ The Supabase secret key must stay server-side. Never add it to the Android app, 
 
 ## Vercel deployment
 
-Deploy this repository as a Vite project. Vercel serves the static frontend and the `api/[...path].ts` function handles `/api/*`.
+Deploy this repository as a Vite project. Vercel serves the static frontend; `vercel.json` rewrites every `/api/*` request to the shared Node function in `api/index.ts`, which forwards the original path and query to Express.
 
 Configure these Vercel environment variables for every deployment environment:
 
