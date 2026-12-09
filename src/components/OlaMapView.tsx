@@ -54,6 +54,7 @@ export function OlaMapView({
 
   const [mapFailed, setMapFailed] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [mapErrorStatus, setMapErrorStatus] = useState<string | null>(null);
   const [fallbackZoom, setFallbackZoom] = useState(1);
 
   const useLiveOlaTiles = olaConfigured && !mapFailed && Boolean(token);
@@ -66,6 +67,7 @@ export function OlaMapView({
 
     let disposed = false;
     setMapReady(false);
+    setMapErrorStatus(null);
 
     try {
       const map = new maplibregl.Map({
@@ -128,8 +130,10 @@ export function OlaMapView({
         }
       });
 
-      map.on('error', () => {
+      map.on('error', (event) => {
         if (!disposed) {
+          const statusMatch = event.error.message.match(/\b([45]\d\d)\b/);
+          setMapErrorStatus(statusMatch ? `HTTP ${statusMatch[1]}` : 'network or style error');
           setMapFailed(true);
         }
       });
@@ -335,6 +339,15 @@ export function OlaMapView({
           </span>
         </div>
       </div>
+
+      {mapFailed && olaConfigured && (
+        <div
+          role="status"
+          className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-md border border-border-grey bg-pure-white/95 px-3 py-2 font-label text-label-sm text-graphite"
+        >
+          Ola Maps failed to load ({mapErrorStatus || 'unknown error'}). Showing corridor view.
+        </div>
+      )}
 
       {/* Top-Right Zoom Controls */}
       {showControls && (
