@@ -63,6 +63,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
 
   const abortStreamRef = useRef<AbortController | null>(null);
+  const pollingErrorReportedRef = useRef(false);
 
   useEffect(() => {
     const onPopState = () => {
@@ -257,11 +258,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     connectStream();
 
+    const refreshInterval = window.setInterval(async () => {
+      try {
+        const data = await apiFetch<WorkspacePayload>(
+          `/api/workspace?campus=${encodeURIComponent(campusFilter)}`
+        );
+        setWorkspace(data);
+        setRealtimeLive(true);
+        pollingErrorReportedRef.current = false;
+      } catch (err) {
+        setRealtimeLive(false);
+        if (!pollingErrorReportedRef.current) {
+          showToast('error', err instanceof Error ? err.message : 'Workspace sync failed');
+          pollingErrorReportedRef.current = true;
+        }
+      }
+    }, 15000);
+
     return () => {
+      window.clearInterval(refreshInterval);
       ctrl.abort();
       setRealtimeLive(false);
     };
-  }, [token, refreshWorkspace]);
+  }, [token, campusFilter, refreshWorkspace, apiFetch, showToast]);
 
   return (
     <AppContext.Provider

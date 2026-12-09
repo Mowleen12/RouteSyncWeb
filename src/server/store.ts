@@ -833,6 +833,12 @@ function createInitialState(): StoreState {
 
 export const store: StoreState = createInitialState();
 
+let workspaceTableReady = false;
+
+export function isWorkspaceStorageReady(): boolean {
+  return workspaceTableReady;
+}
+
 type RealtimeListener = (event: string, data: unknown) => void;
 const listeners = new Set<RealtimeListener>();
 
@@ -991,7 +997,7 @@ export function getSupabaseStatus(): SupabaseStatus {
     mode: cfg.configured ? 'supabase' : 'local-store',
     urlHost: cfg.urlHost,
     tablesReady: store.supabaseTablesReady,
-    realtimeActive: cfg.configured || listeners.size > 0,
+    realtimeActive: listeners.size > 0,
     lastSyncedAt: store.lastSyncedAt,
   };
 }
@@ -1020,11 +1026,222 @@ export function buildWorkspacePayload(campusFilter = 'all'): WorkspacePayload {
   };
 }
 
-export async function syncFromSupabaseIfConfigured(): Promise<void> {
+const persistedCollections = {
+  campuses: () => store.campuses,
+  vehicles: () => store.vehicles,
+  maintenanceRecords: () => store.maintenanceRecords,
+  drivers: () => store.drivers,
+  routes: () => store.routes,
+  stops: () => store.stops,
+  passengers: () => store.passengers,
+  schedules: () => store.schedules,
+  trips: () => store.trips,
+  notifications: () => store.notifications,
+  supportTickets: () => store.supportTickets,
+  complaints: () => store.complaints,
+  activityLogs: () => store.activityLogs,
+  auditLogs: () => store.auditLogs,
+} as const;
+
+type PersistedCollection = keyof typeof persistedCollections;
+
+const persistedRecordIds = new Map<string, Set<string>>();
+const persistedRecordPayloads = new Map<string, string>();
+
+function persistedRecordKey(recordType: string, recordId: string): string {
+  return `${recordType}\0${recordId}`;
+}
+
+function isPersistedCollection(value: string): value is PersistedCollection {
+  return Object.prototype.hasOwnProperty.call(persistedCollections, value);
+}
+
+function restorePersistedCollection(collection: PersistedCollection, items: unknown[]): void {
+  switch (collection) {
+    case 'campuses':
+      store.campuses = items as Campus[];
+      break;
+    case 'vehicles':
+      store.vehicles = items as Vehicle[];
+      break;
+    case 'maintenanceRecords':
+      store.maintenanceRecords = items as MaintenanceRecord[];
+      break;
+    case 'drivers':
+      store.drivers = items as Driver[];
+      break;
+    case 'routes':
+      store.routes = items as TransitRoute[];
+      break;
+    case 'stops':
+      store.stops = items as RouteStop[];
+      break;
+    case 'passengers':
+      store.passengers = items as Passenger[];
+      break;
+    case 'schedules':
+      store.schedules = items as ScheduleItem[];
+      break;
+    case 'trips':
+      store.trips = items as TripRecord[];
+      break;
+    case 'notifications':
+      store.notifications = items as NotificationItem[];
+      break;
+    case 'supportTickets':
+      store.supportTickets = items as SupportTicket[];
+      break;
+    case 'complaints':
+      store.complaints = items as ComplaintItem[];
+      break;
+    case 'activityLogs':
+      store.activityLogs = items as ActivityLog[];
+      break;
+    case 'auditLogs':
+      store.auditLogs = items as AuditLog[];
+      break;
+  }
+}
+
+function getPersistentRows(): Array<{
+  record_type: string;
+  record_id: string;
+  payload: unknown;
+  updated_at: string;
+}> {
+  const updatedAt = new Date().toISOString();
+  const rows: Array<{
+    record_type: string;
+    record_id: string;
+    payload: unknown;
+    updated_at: string;
+  }> = [{
+    record_type: 'meta',
+    record_id: 'default',
+    payload: { initialized: true },
+    updated_at: updatedAt,
+  }, {
+    record_type: 'institution',
+    record_id: store.institution.id,
+    payload: store.institution,
+    updated_at: updatedAt,
+  }];
+
+  for (const [collection, getItems] of Object.entries(persistedCollections)) {
+    for (const item of getItems()) {
+      rows.push({
+        record_type: collection,
+        record_id: item.id,
+        payload: item,
+        updated_at: updatedAt,
+      });
+    }
+  }
+
+  return rows;
+}
+
+export async function persistStoreToSupabase(): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (!supabase) return;
 
+  const rows = getPersistentRows();
+  const changedRows = rows.filter(
+    (row) => persistedRecordPayloads.get(persistedRecordKey(row.record_type, row.record_id)) !== JSON.stringify(row.payload)
+  );
+  if (changedRows.length > 0) {
+    const { error: upsertError } = await supabase
+      .from('routesync_records')
+      .upsert(changedRows, { onConflict: 'record_type,record_id' });
+    if (upsertError) throw upsertError;
+  }
+
+  const currentIdsByType = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const ids = currentIdsByType.get(row.record_type) || new Set<string>();
+    ids.add(row.record_id);
+    currentIdsByType.set(row.record_type, ids);
+  }
+
+  for (const [recordType, previousIds] of persistedRecordIds) {
+    const currentIds = currentIdsByType.get(recordType) || new Set<string>();
+    const removedIds = [...previousIds].filter((id) => !currentIds.has(id));
+    if (removedIds.length > 0) {
+      const { error } = await supabase
+        .from('routesync_records')
+        .delete()
+        .eq('record_type', recordType)
+        .in('record_id', removedIds);
+      if (error) throw error;
+    }
+  }
+
+  persistedRecordIds.clear();
+  persistedRecordPayloads.clear();
+  for (const [recordType, ids] of currentIdsByType) {
+    persistedRecordIds.set(recordType, ids);
+  }
+  for (const row of rows) {
+    persistedRecordPayloads.set(
+      persistedRecordKey(row.record_type, row.record_id),
+      JSON.stringify(row.payload)
+    );
+  }
+}
+
+export async function syncFromSupabaseIfConfigured(): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    workspaceTableReady = false;
+    return;
+  }
+
   try {
+    const { data: persistedRows, error: persistedError } = await supabase
+      .from('routesync_records')
+      .select('record_type, record_id, payload')
+      .limit(2000);
+    if (!persistedError && Array.isArray(persistedRows)) {
+      workspaceTableReady = true;
+      store.supabaseTablesReady = true;
+      const hasPersistedWorkspace = persistedRows.some(
+        (row) => String((row as Record<string, unknown>).record_type || '') === 'meta'
+      );
+      const collectionRows = new Map<PersistedCollection, unknown[]>();
+      for (const row of persistedRows as Array<Record<string, unknown>>) {
+        const recordType = String(row.record_type || '');
+        const recordId = String(row.record_id || '');
+        if (row.payload !== undefined) {
+          persistedRecordPayloads.set(
+            persistedRecordKey(recordType, recordId),
+            JSON.stringify(row.payload)
+          );
+        }
+        const ids = persistedRecordIds.get(recordType) || new Set<string>();
+        ids.add(recordId);
+        persistedRecordIds.set(recordType, ids);
+
+        if (recordType === 'institution' && row.payload && typeof row.payload === 'object') {
+          store.institution = row.payload as InstitutionConfig;
+        } else if (isPersistedCollection(recordType) && row.payload) {
+          const items = collectionRows.get(recordType) || [];
+          items.push(row.payload);
+          collectionRows.set(recordType, items);
+        }
+      }
+
+      if (hasPersistedWorkspace) {
+        for (const collection of Object.keys(persistedCollections) as PersistedCollection[]) {
+          restorePersistedCollection(collection, collectionRows.get(collection) || []);
+        }
+      }
+    } else if (persistedError) {
+      workspaceTableReady = false;
+      if (persistedError.code !== '42P01') {
+        console.error('Supabase workspace sync warning:', persistedError.message);
+      }
+    }
+
     // 1. Pull real Auth users from Supabase Auth Admin API
     const { data: authData, error: authError } = await supabase.auth.admin.listUsers({ perPage: 100 });
     if (!authError && authData?.users?.length) {
@@ -1057,7 +1274,7 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
 
     // 2. Check if RouteSync tables exist in Supabase Postgres
     const { data: sbVehicles, error: vehErr } = await supabase.from('vehicles').select('*').limit(100);
-    if (!vehErr && Array.isArray(sbVehicles)) {
+    if (!vehErr && Array.isArray(sbVehicles) && !persistedRecordIds.has('vehicles')) {
       store.supabaseTablesReady = true;
       if (sbVehicles.length > 0) {
         store.vehicles = sbVehicles.map((row: Record<string, unknown>) => ({

@@ -5,8 +5,18 @@ let cachedPublicClient: SupabaseClient | null = null;
 
 export function getSupabaseConfig() {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const serviceRoleKey = (
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    ''
+  ).trim();
+  const anonKey = (
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
 
   let urlHost: string | null = null;
   if (url) {
@@ -252,10 +262,35 @@ create table if not exists public.audit_logs (
   created_at timestamptz not null default now()
 );
 
+-- Server-only persistence for the RouteSync workspace state. RLS stays enabled
+-- without anon policies; only the server-side Supabase secret can access it.
+create table if not exists public.routesync_records (
+  record_type text not null,
+  record_id text not null,
+  payload jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (record_type, record_id)
+);
+
+alter table public.routesync_records enable row level security;
+
 -- Enable Realtime on operational tables for live dashboard analytics
-alter publication supabase_realtime add table public.vehicles;
-alter publication supabase_realtime add table public.trips;
-alter publication supabase_realtime add table public.passengers;
-alter publication supabase_realtime add table public.complaints;
-alter publication supabase_realtime add table public.app_users;
+do $$
+declare
+  table_name text;
+begin
+  foreach table_name in array array['vehicles', 'trips', 'passengers', 'complaints', 'app_users', 'routesync_records']
+  loop
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = table_name
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', table_name);
+    end if;
+  end loop;
+end
+$$;
 `;

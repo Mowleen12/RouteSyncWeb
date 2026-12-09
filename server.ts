@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import {
   addActivity,
   addAudit,
@@ -12,6 +12,8 @@ import {
   emitRealtime,
   getSupabaseStatus,
   hashPassword,
+  isWorkspaceStorageReady,
+  persistStoreToSupabase,
   startTelemetryLoop,
   store,
   subscribeRealtime,
@@ -40,7 +42,11 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SESSION_SECRET =
+  process.env.SESSION_SECRET ||
+  process.env.SUPABASE_SECRET_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  crypto.randomBytes(32).toString('hex');
 
 interface SessionPayload {
   userId: string;
@@ -112,15 +118,66 @@ function cleanStr(val: unknown, maxLen = 200): string {
 function isSetupNeeded(): boolean {
   const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
   if (envPasscode.length > 0) return false;
-  return store.adminCredentials.size === 0;
+  const supabaseAdminExists = store.users.some(
+    (user) => user.role === 'super_admin' && Boolean(user.supabaseAuthId)
+  );
+  return store.adminCredentials.size === 0 && !supabaseAdminExists;
 }
 
-async function createServer() {
+export async function createApp(): Promise<Express> {
+  if (process.env.VERCEL && (!getSupabaseConfig().configured || !getSupabaseAnon())) {
+    throw new Error(
+      'Vercel requires SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY.'
+    );
+  }
+
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
   await syncFromSupabaseIfConfigured();
-  startTelemetryLoop();
+  if (process.env.VERCEL && !isWorkspaceStorageReady()) {
+    throw new Error('The RouteSync Supabase schema migration has not been applied.');
+  }
+  if (!process.env.VERCEL) {
+    startTelemetryLoop();
+  }
+
+  app.use((req, res, next) => {
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) || !req.path.startsWith('/api/')) {
+      return next();
+    }
+
+    const prepareResponse = () => {
+      const sendJson = res.json.bind(res);
+      res.json = ((body: unknown) => {
+        if (res.statusCode >= 400 || !getSupabaseConfig().configured) {
+          return sendJson(body);
+        }
+
+        void persistStoreToSupabase().then(
+          () => sendJson(body),
+          (error: unknown) => {
+            console.error('Supabase workspace persistence error:', error);
+            if (!res.headersSent) {
+              res.status(500);
+              sendJson({ error: 'Could not persist the workspace change to Supabase.' });
+            }
+          }
+        );
+        return res;
+      }) as Response['json'];
+
+      next();
+    };
+
+    if (!getSupabaseConfig().configured) return prepareResponse();
+    void syncFromSupabaseIfConfigured()
+      .then(prepareResponse)
+      .catch((error: unknown) => {
+        console.error('Supabase workspace pre-write sync error:', error);
+        res.status(503).json({ error: 'Could not load the current workspace from Supabase.' });
+      });
+  });
 
   // Health
   app.get('/api/health', (_req, res) => {
@@ -153,6 +210,22 @@ async function createServer() {
       return res.status(400).json({ error: 'Password must be at least 8 characters long.' });
     }
 
+    let supabaseAuthId: string | undefined;
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const { data: created, error } = await supabase.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { name, role: 'super_admin' },
+      });
+      if (error || !created.user) {
+        console.error('Supabase admin bootstrap error:', error);
+        return res.status(409).json({ error: 'Could not create the initial Supabase administrator.' });
+      }
+      supabaseAuthId = created.user.id;
+    }
+
     const { hash, salt } = hashPassword(password);
     store.adminCredentials.set(email, {
       email,
@@ -164,9 +237,17 @@ async function createServer() {
 
     const existing = store.users.find((u) => u.email.toLowerCase() === email);
     const user: AppUser = existing
-      ? { ...existing, name, role: 'super_admin', status: 'Active', lastActiveAt: 'Online now' }
+      ? {
+          ...existing,
+          name,
+          role: 'super_admin',
+          status: 'Active',
+          lastActiveAt: 'Online now',
+          ...(supabaseAuthId ? { supabaseAuthId } : {}),
+        }
       : {
           id: `usr-${Date.now()}`,
+          ...(supabaseAuthId ? { supabaseAuthId } : {}),
           name,
           email,
           role: 'super_admin',
@@ -466,12 +547,14 @@ async function createServer() {
   });
 
   // Workspace & Analytics
-  app.get('/api/workspace', requireAuth, (req, res) => {
+  app.get('/api/workspace', requireAuth, async (req, res) => {
+    await syncFromSupabaseIfConfigured();
     const campus = cleanStr(req.query.campus || 'all', 40) || 'all';
     res.json(buildWorkspacePayload(campus));
   });
 
-  app.get('/api/analytics', requireAuth, (req, res) => {
+  app.get('/api/analytics', requireAuth, async (req, res) => {
+    await syncFromSupabaseIfConfigured();
     const campus = cleanStr(req.query.campus || 'all', 40) || 'all';
     res.json({
       analytics: computeAnalytics(campus),
@@ -618,7 +701,8 @@ async function createServer() {
   });
 
   // User Account Management (Supabase Auth Admin + app_users)
-  app.get('/api/users', requireAuth, (req, res) => {
+  app.get('/api/users', requireAuth, async (req, res) => {
+    await syncFromSupabaseIfConfigured();
     const role = cleanStr(req.query.role || 'all', 40);
     const list = role && role !== 'all' ? store.users.filter((u) => u.role === role) : store.users;
     res.json({ users: list, supabase: getSupabaseStatus() });
@@ -1086,6 +1170,35 @@ async function createServer() {
   app.patch('/api/attendance/:passengerId', requireAuth, (req: AuthedRequest, res) => {
     const p = store.passengers.find((item) => item.id === req.params.passengerId);
     if (!p) return res.status(404).json({ error: 'Passenger not found' });
+    const role = req.session!.role;
+    const isAdmin = role === 'super_admin' || role === 'transport_admin' || role === 'operations_staff';
+    const isSelf = role === 'passenger' && p.email.toLowerCase() === req.session!.email.toLowerCase();
+    const assignedDriver = role === 'driver' && store.drivers.some(
+      (driver) =>
+        driver.email.toLowerCase() === req.session!.email.toLowerCase() &&
+        driver.routeId === p.routeId
+    );
+    if (!isAdmin && !isSelf && !assignedDriver) {
+      return res.status(403).json({ error: 'You are not assigned to update this passenger record.' });
+    }
+    if (
+      req.body?.selfReportedStatus &&
+      !['Present', 'Absent', 'Pending'].includes(req.body.selfReportedStatus)
+    ) {
+      return res.status(400).json({ error: 'Self-reported attendance status is invalid.' });
+    }
+    if (
+      req.body?.driverVerifiedStatus &&
+      !['Boarded', 'Not Boarded'].includes(req.body.driverVerifiedStatus)
+    ) {
+      return res.status(400).json({ error: 'Driver boarding status is invalid.' });
+    }
+    if (req.body?.selfReportedStatus && !isAdmin && !isSelf) {
+      return res.status(403).json({ error: 'Only the passenger can update self-reported attendance.' });
+    }
+    if (req.body?.driverVerifiedStatus && !isAdmin && !assignedDriver) {
+      return res.status(403).json({ error: 'Only the assigned driver can update boarding verification.' });
+    }
     if (req.body?.driverVerifiedStatus) {
       p.driverVerifiedStatus = req.body.driverVerifiedStatus === 'Boarded' ? 'Boarded' : 'Not Boarded';
       p.driverVerifiedTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -1093,7 +1206,11 @@ async function createServer() {
     if (req.body?.selfReportedStatus) {
       p.selfReportedStatus = req.body.selfReportedStatus;
     }
-    addAudit(req.session!.name, 'Updated boarding verification', `${p.name} -> ${p.driverVerifiedStatus}`);
+    if (req.body?.driverVerifiedStatus) {
+      addAudit(req.session!.name, 'Updated boarding verification', `${p.name} -> ${p.driverVerifiedStatus}`);
+    } else if (req.body?.selfReportedStatus) {
+      addAudit(req.session!.name, 'Updated self-reported attendance', `${p.name} -> ${p.selfReportedStatus}`);
+    }
     emitRealtime('workspace_update', buildWorkspacePayload('all'));
     res.json({ passenger: p });
   });
@@ -1152,6 +1269,125 @@ async function createServer() {
     res.status(201).json({ notification: item });
   });
 
+  app.post('/api/mobile/driver/trip/start', requireAuth, requireRoles(['driver']), (req: AuthedRequest, res) => {
+    const driver = store.drivers.find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
+    if (!driver?.routeId || !driver.vehicleId) {
+      return res.status(409).json({ error: 'Assign this driver a route and vehicle before starting a trip.' });
+    }
+    const route = store.routes.find((item) => item.id === driver.routeId);
+    const vehicle = store.vehicles.find((item) => item.id === driver.vehicleId);
+    if (!route || !vehicle) {
+      return res.status(409).json({ error: 'The assigned route or vehicle is no longer available.' });
+    }
+    const existingTrip = store.trips.find(
+      (trip) => trip.routeId === route.id && (trip.status === 'On Route' || trip.status === 'Delayed')
+    );
+    if (existingTrip && existingTrip.driverName !== driver.name) {
+      return res.status(409).json({ error: 'Another driver already has an active trip on this route.' });
+    }
+
+    const now = new Date();
+    const timeLabel = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const trip = existingTrip || {
+      id: `trp-${crypto.randomUUID()}`,
+      tripCode: `TRP-${now.getFullYear()}-${String(now.getTime()).slice(-3)}`,
+      routeId: route.id,
+      routeName: route.name,
+      vehicleReg: vehicle.registration,
+      driverName: driver.name,
+      dateLabel: now.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) + ` · ${timeLabel}`,
+      timingLabel: `${timeLabel} – Ongoing`,
+      distanceKm: route.distanceKm,
+      boardedCount: store.passengers.filter(
+        (passenger) => passenger.routeId === route.id && passenger.driverVerifiedStatus === 'Boarded'
+      ).length,
+      capacity: vehicle.capacity,
+      status: 'On Route' as const,
+      progressPct: 0,
+    };
+    if (!existingTrip) store.trips.unshift(trip);
+    vehicle.status = 'On Route';
+    vehicle.availability = 'In Trip';
+    vehicle.driverName = driver.name;
+    vehicle.currentLocation = 'Trip started';
+    vehicle.tripTiming = `${timeLabel} · Ongoing`;
+    vehicle.gpsStatusText = 'Awaiting GPS update';
+    driver.status = 'On Route';
+    addAudit(driver.name, 'Started trip', route.name);
+    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    res.json({ trip });
+  });
+
+  app.post('/api/mobile/driver/trip/complete', requireAuth, requireRoles(['driver']), (req: AuthedRequest, res) => {
+    const driver = store.drivers.find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
+    if (!driver?.routeId || !driver.vehicleId) {
+      return res.status(409).json({ error: 'No route and vehicle are assigned to this driver.' });
+    }
+    const trip = store.trips.find(
+      (item) =>
+        item.routeId === driver.routeId &&
+        item.driverName === driver.name &&
+        (item.status === 'On Route' || item.status === 'Delayed')
+    );
+    if (!trip) return res.status(409).json({ error: 'There is no active trip to complete.' });
+    const vehicle = store.vehicles.find((item) => item.id === driver.vehicleId);
+    const timeLabel = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    trip.status = 'Completed';
+    trip.progressPct = 100;
+    trip.timingLabel = `${trip.timingLabel.split(' – ')[0]} – ${timeLabel}`;
+    if (vehicle) {
+      vehicle.status = 'Idle';
+      vehicle.availability = 'Available';
+      vehicle.currentLocation = 'Trip completed';
+      vehicle.tripTiming = trip.timingLabel;
+    }
+    driver.status = 'Standby';
+    const note = cleanStr(req.body?.note, 500);
+    addAudit(driver.name, 'Completed trip', note ? `${trip.routeName} · ${note}` : trip.routeName);
+    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    res.json({ trip });
+  });
+
+  app.post('/api/mobile/driver/location', requireAuth, requireRoles(['driver']), (req: AuthedRequest, res) => {
+    const driver = store.drivers.find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
+    const vehicle = driver?.vehicleId
+      ? store.vehicles.find((item) => item.id === driver.vehicleId)
+      : undefined;
+    const latitude = req.body?.latitude;
+    const longitude = req.body?.longitude;
+    if (!vehicle || !driver?.routeId) {
+      return res.status(409).json({ error: 'Assign this driver a route and vehicle before sharing GPS.' });
+    }
+    if (
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return res.status(400).json({ error: 'A valid GPS latitude and longitude are required.' });
+    }
+    const activeTrip = store.trips.some(
+      (trip) =>
+        trip.routeId === driver.routeId &&
+        trip.driverName === driver.name &&
+        (trip.status === 'On Route' || trip.status === 'Delayed')
+    );
+    if (!activeTrip) {
+      return res.status(409).json({ error: 'Start an active trip before sharing live GPS.' });
+    }
+    vehicle.lat = latitude;
+    vehicle.lng = longitude;
+    vehicle.currentLocation = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+    vehicle.gpsStatusText = 'Active · now';
+    store.gpsSyncSecondsAgo = 0;
+    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    res.json({ updated: true });
+  });
+
   // Complaints
   app.patch('/api/complaints/:id', requireAuth, (req: AuthedRequest, res) => {
     const cmp = store.complaints.find((c) => c.id === req.params.id);
@@ -1194,35 +1430,42 @@ async function createServer() {
     res.status(201).json({ campus });
   });
 
-  // Vite or Static Hosting
-  const isProd = process.env.NODE_ENV === 'production';
-  if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      const indexFile = path.resolve(distDir, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
-        res.status(404).send('Build output not found. Run npm run build first.');
-      }
-    });
+  if (!process.env.VERCEL) {
+    const isProd = process.env.NODE_ENV === 'production';
+    if (!isProd) {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distDir = path.resolve(__dirname, 'dist');
+      app.use(express.static(distDir));
+      app.get('*', (_req, res) => {
+        const indexFile = path.resolve(distDir, 'index.html');
+        if (fs.existsSync(indexFile)) {
+          res.sendFile(indexFile);
+        } else {
+          res.status(404).send('Build output not found. Run npm run build first.');
+        }
+      });
+    }
   }
 
-  const port = Number(process.env.PORT) || 3000;
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`RouteSync server listening on http://0.0.0.0:${port}`);
-  });
+  return app;
 }
 
-createServer().catch((err) => {
-  console.error('Failed to start RouteSync server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  const port = Number(process.env.PORT) || 3000;
+  createApp()
+    .then((app) => {
+      app.listen(port, '0.0.0.0', () => {
+        console.log(`RouteSync server listening on http://0.0.0.0:${port}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start RouteSync server:', err);
+      process.exit(1);
+    });
+}

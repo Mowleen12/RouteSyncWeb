@@ -296,7 +296,7 @@ export function InstitutionSettingsPage() {
               <p className="font-body text-body-sm text-sage-text mt-0.5">
                 {supabase?.connected
                   ? `Admin CRUD writes directly to Supabase Auth & app_users. Last synced ${new Date(supabase.lastSyncedAt).toLocaleTimeString()}.`
-                  : 'Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and SUPABASE_ANON_KEY in AI Studio Settings -> Secrets to persist directly to your Supabase project.'}
+                  : 'Configure SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY in the Vercel environment. Keep the secret key server-side and run the Supabase schema SQL before syncing.'}
               </p>
             </div>
           </div>
