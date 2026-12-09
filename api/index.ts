@@ -16,6 +16,7 @@ export default async function handler(req: Request, res: Response): Promise<void
     const app = await appPromise;
     app(req, res);
   } catch (error) {
+    appPromise = undefined;
     console.error('Failed to initialize RouteSync API:', error);
     if (!res.headersSent) {
       const message = error instanceof Error ? error.message : '';
