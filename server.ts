@@ -583,15 +583,6 @@ export async function createApp(): Promise<Express> {
     res.json(getOlaMapsStatus());
   });
 
-  function getRequestOrigin(req: Request): string {
-    const protoHeader = req.headers['x-forwarded-proto'];
-    const proto = typeof protoHeader === 'string' ? protoHeader.split(',')[0].trim() : req.protocol || 'http';
-    const hostHeader = req.headers['x-forwarded-host'];
-    const host =
-      (typeof hostHeader === 'string' ? hostHeader.split(',')[0].trim() : req.get('host')) || 'localhost:3000';
-    return `${proto}://${host}`;
-  }
-
   app.get('/api/olamaps/style', requireAuth, async (req, res) => {
     const { apiKey, configured } = getOlaMapsConfig();
     if (!configured) {
@@ -607,8 +598,7 @@ export async function createApp(): Promise<Express> {
         return res.status(upstream.status).json({ error: 'Failed to load Ola Maps style definition.' });
       }
       const rawStyle = await upstream.json();
-      const proxyPrefix = `${getRequestOrigin(req)}/api/olamaps/upstream/`;
-      const proxied = rewriteOlaUrlsToProxy(rawStyle, proxyPrefix);
+      const proxied = rewriteOlaUrlsToProxy(rawStyle);
       res.json(proxied);
     } catch (err: any) {
       res.status(502).json({ error: err?.message || 'Ola Maps style proxy error' });
@@ -641,8 +631,7 @@ export async function createApp(): Promise<Express> {
       res.setHeader('Content-Type', contentType);
       if (contentType.includes('application/json')) {
         const json = await upstream.json();
-        const proxyPrefix = `${getRequestOrigin(req)}/api/olamaps/upstream/`;
-        return res.json(rewriteOlaUrlsToProxy(json, proxyPrefix));
+        return res.json(rewriteOlaUrlsToProxy(json));
       }
       const buf = Buffer.from(await upstream.arrayBuffer());
       return res.send(buf);
@@ -667,8 +656,7 @@ export async function createApp(): Promise<Express> {
       res.setHeader('Content-Type', contentType);
       if (contentType.includes('application/json')) {
         const json = await upstream.json();
-        const proxyPrefix = `${getRequestOrigin(req)}/api/olamaps/upstream/`;
-        return res.json(rewriteOlaUrlsToProxy(json, proxyPrefix));
+        return res.json(rewriteOlaUrlsToProxy(json));
       }
       const buf = Buffer.from(await upstream.arrayBuffer());
       return res.send(buf);

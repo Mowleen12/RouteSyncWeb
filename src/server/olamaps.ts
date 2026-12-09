@@ -37,11 +37,14 @@ export function withOlaApiKey(targetUrl: string, apiKey: string): string {
 
 export function rewriteOlaUrlsToProxy(obj: unknown, proxyPrefix = '/api/olamaps/upstream/'): unknown {
   if (typeof obj === 'string') {
-    if (obj.startsWith(`${OLA_BASE}/`)) {
-      return `${proxyPrefix}${obj.slice(OLA_BASE.length + 1)}`;
-    }
     if (obj === OLA_BASE) {
       return proxyPrefix.replace(/\/$/, '');
+    }
+    if (obj.startsWith(`${OLA_BASE}/`)) {
+      const upstreamUrl = new URL(obj);
+      upstreamUrl.searchParams.delete('api_key');
+      const path = upstreamUrl.pathname.slice(1).replace(/%7B/gi, '{').replace(/%7D/gi, '}');
+      return `${proxyPrefix}${path}${upstreamUrl.search}${upstreamUrl.hash}`;
     }
     return obj;
   }
