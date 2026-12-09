@@ -1,0 +1,386 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Institution Setup Wizard — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Onboarding Header -->
+    <header class="h-16 bg-graphite text-on-graphite px-6 lg:px-10 flex items-center justify-between border-b border-sidebar-hover">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-md bg-electric-lime flex items-center justify-center text-on-electric-lime">
+          <span class="material-symbols-outlined text-xl" aria-hidden="true">alt_route</span>
+        </div>
+        <div>
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-on-graphite block leading-tight">RouteSync</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted block">Institution Onboarding</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-4">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-sidebar-muted hidden sm:inline">Super Admin Setup</span>
+        <a href="../admin-login/AdminLogin.html" class="px-3.5 py-1.5 rounded-md border border-sidebar-hover bg-graphite-hover font-label text-label-sm text-on-graphite hover:bg-sidebar-hover">Save &amp; Exit</a>
+      </div>
+    </header>
+
+    <!-- Main Wizard Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto p-6 lg:p-10 flex flex-col gap-8">
+
+      <!-- 5-Step Progress Indicator -->
+      <nav aria-label="Onboarding steps" class="bg-pure-white border border-border-grey rounded-lg p-4">
+        <ol class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <li>
+            <button type="button" data-wiz-step="1" class="wiz-nav w-full text-left p-3 rounded-md bg-graphite text-on-graphite flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-electric-lime text-on-electric-lime font-label text-label-sm flex items-center justify-center shrink-0 tabular-nums">1</span>
+              <span class="font-label text-label-sm">Institution</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-wiz-step="2" class="wiz-nav w-full text-left p-3 rounded-md bg-warm-ivory text-sage-text hover:text-graphite flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full border border-border-grey bg-pure-white text-graphite font-label text-label-sm flex items-center justify-center shrink-0 tabular-nums">2</span>
+              <span class="font-label text-label-sm">Campuses</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-wiz-step="3" class="wiz-nav w-full text-left p-3 rounded-md bg-warm-ivory text-sage-text hover:text-graphite flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full border border-border-grey bg-pure-white text-graphite font-label text-label-sm flex items-center justify-center shrink-0 tabular-nums">3</span>
+              <span class="font-label text-label-sm">Admins</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-wiz-step="4" class="wiz-nav w-full text-left p-3 rounded-md bg-warm-ivory text-sage-text hover:text-graphite flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full border border-border-grey bg-pure-white text-graphite font-label text-label-sm flex items-center justify-center shrink-0 tabular-nums">4</span>
+              <span class="font-label text-label-sm">Operations</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-wiz-step="5" class="wiz-nav w-full text-left p-3 rounded-md bg-warm-ivory text-sage-text hover:text-graphite flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full border border-border-grey bg-pure-white text-graphite font-label text-label-sm flex items-center justify-center shrink-0 tabular-nums">5</span>
+              <span class="font-label text-label-sm">Review</span>
+            </button>
+          </li>
+        </ol>
+      </nav>
+
+      <!-- Wizard Card -->
+      <section class="bg-pure-white border border-border-grey rounded-lg p-6 lg:p-8 flex flex-col gap-6">
+
+        <!-- Step 1: Institution Details -->
+        <div id="wiz-panel-1" class="wiz-panel flex flex-col gap-6">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text block mb-1">STEP 1 OF 5</span>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite">Institution details</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-sage-text">Configure your primary organisation profile shown across the admin console and mobile app.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Institution name</span>
+              <input type="text" value="Sharda University" class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Institution type</span>
+              <select class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+                <option>University</option>
+                <option>College</option>
+                <option>School</option>
+                <option>Corporate Office</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Official transport email</span>
+              <input type="email" value="transport@sharda.ac.in" class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Primary helpline number</span>
+              <input type="tel" value="+91 120 457 0000" class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite tabular-nums focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </label>
+            <label class="md:col-span-2 flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Registered address</span>
+              <input type="text" value="Plot No. 32-34, Knowledge Park III, Greater Noida, Uttar Pradesh 201310" class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </label>
+          </div>
+        </div>
+
+        <!-- Step 2: Campus Details -->
+        <div id="wiz-panel-2" class="wiz-panel hidden flex-col gap-6">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text block mb-1">STEP 2 OF 5</span>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite">Campus configuration</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-sage-text">Define the campuses or hubs where vehicles originate and terminate.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-4 rounded-md border border-graphite bg-lime-tint/40 flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="font-headline text-title-md text-graphite">Greater Noida Main</span>
+                <span class="px-2 py-0.5 rounded-full bg-graphite text-electric-lime font-label text-label-sm">Primary</span>
+              </div>
+              <span class="font-body text-body-sm text-sage-text">Knowledge Park III · 28 Vehicles</span>
+            </div>
+            <div class="p-4 rounded-md border border-border-grey bg-warm-ivory flex flex-col gap-2">
+              <span class="font-headline text-title-md text-graphite">Sector 18 Hub</span>
+              <span class="font-body text-body-sm text-sage-text">Noida Transit Bay · 12 Vehicles</span>
+            </div>
+            <button type="button" class="p-4 rounded-md border border-dashed border-graphite/40 bg-pure-white hover:bg-light-sage/40 flex items-center justify-center gap-2 font-label text-label-md text-graphite">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+              <span>Add Campus</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 3: Transport Administrator Information -->
+        <div id="wiz-panel-3" class="wiz-panel hidden flex-col gap-6">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text block mb-1">STEP 3 OF 5</span>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite">Transport administrator</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-sage-text">Assign the primary Transport Administrator who manages daily fleet and route operations.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Administrator full name</span>
+              <input type="text" value="Vikram Mehta" class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Invitation email</span>
+              <input type="email" value="vikram.mehta@sharda.ac.in" class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Role assignment</span>
+              <select class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+                <option>Transport Administrator (Full Operations)</option>
+                <option>Transport Operations Staff</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Assigned campus scope</span>
+              <select class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+                <option>All Campuses</option>
+                <option>Greater Noida Main Only</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- Step 4: Basic Transportation Configuration -->
+        <div id="wiz-panel-4" class="wiz-panel hidden flex-col gap-6">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text block mb-1">STEP 4 OF 5</span>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite">Operations &amp; attendance rules</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-sage-text">Set operating hours and morning/evening attendance cut-off windows.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Morning pickup window</span>
+              <input type="text" value="06:30 AM – 09:30 AM" class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite tabular-nums focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Evening drop-off window</span>
+              <input type="text" value="03:30 PM – 06:45 PM" class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite tabular-nums focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">Self-reported attendance cut-off</span>
+              <select class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+                <option>30 minutes before trip start</option>
+                <option>15 minutes before trip start</option>
+                <option>60 minutes before trip start</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-graphite">GPS polling interval</span>
+              <select class="px-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+                <option>Every 5 seconds (Recommended)</option>
+                <option>Every 10 seconds</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- Step 5: Review & Complete Setup -->
+        <div id="wiz-panel-5" class="wiz-panel hidden flex-col gap-6">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text block mb-1">STEP 5 OF 5</span>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite">Review &amp; launch console</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-sage-text">Confirm your Sharda University configuration before activating the workspace.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-md bg-warm-ivory border border-border-grey">
+              <span class="font-label text-label-sm text-sage-text block mb-1">INSTITUTION</span>
+              <span class="font-headline text-title-md text-graphite block">Sharda University (University)</span>
+              <span class="font-body text-body-sm text-sage-text">transport@sharda.ac.in · Greater Noida</span>
+            </div>
+            <div class="p-4 rounded-md bg-warm-ivory border border-border-grey">
+              <span class="font-label text-label-sm text-sage-text block mb-1">PRIMARY ADMIN</span>
+              <span class="font-headline text-title-md text-graphite block">Vikram Mehta</span>
+              <span class="font-body text-body-sm text-sage-text">Transport Administrator · All Campuses</span>
+            </div>
+          </div>
+
+          <div id="setup-complete-banner" class="hidden p-4 rounded-md bg-success-surface text-success-text flex items-center justify-between gap-4" role="status">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-md">Sharda University workspace is live. Invitation sent to Vikram Mehta.</span>
+            </div>
+            <a href="../overview-dashboard/MainOverviewDashboard.html" class="px-4 py-2 rounded-md bg-graphite text-on-graphite font-label text-label-sm">Open Overview</a>
+          </div>
+        </div>
+
+        <!-- Wizard Footer Actions -->
+        <footer class="pt-6 border-t border-border-grey flex items-center justify-between gap-4">
+          <button id="wiz-back-btn" type="button" class="px-5 py-2.5 rounded-md bg-pure-white border border-border-grey font-label text-label-md text-graphite hover:bg-light-sage disabled:bg-light-sage disabled:text-sage-text disabled:cursor-not-allowed" disabled>Previous Step</button>
+          <button id="wiz-next-btn" type="button" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md hover:bg-lime-tint">
+            <span id="wiz-next-label">Continue to Campuses</span>
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
+          </button>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      let current = 1;
+      const nextLabels = [
+        'Continue to Campuses',
+        'Continue to Admins',
+        'Continue to Operations',
+        'Continue to Review',
+        'Complete Setup'
+      ];
+      const navBtns = document.querySelectorAll('.wiz-nav');
+      const panels = document.querySelectorAll('.wiz-panel');
+      const backBtn = document.getElementById('wiz-back-btn');
+      const nextBtn = document.getElementById('wiz-next-btn');
+      const nextLabel = document.getElementById('wiz-next-label');
+
+      function renderStep(step) {
+        current = step;
+        panels.forEach(function (p, i) {
+          const active = i + 1 === step;
+          p.classList.toggle('hidden', !active);
+          p.classList.toggle('flex', active);
+        });
+        navBtns.forEach(function (b, i) {
+          const active = i + 1 === step;
+          b.classList.toggle('bg-graphite', active);
+          b.classList.toggle('text-on-graphite', active);
+          b.classList.toggle('bg-warm-ivory', !active);
+          b.classList.toggle('text-sage-text', !active);
+        });
+        backBtn.disabled = step === 1;
+        nextLabel.textContent = nextLabels[step - 1];
+      }
+
+      navBtns.forEach(function (b) {
+        b.addEventListener('click', function () { renderStep(Number(b.getAttribute('data-wiz-step'))); });
+      });
+      backBtn.addEventListener('click', function () { if (current > 1) renderStep(current - 1); });
+      nextBtn.addEventListener('click', function () {
+        if (current < 5) renderStep(current + 1);
+        else document.getElementById('setup-complete-banner').classList.remove('hidden');
+      });
+    })();
+  </script>
+
+
+</body></html>

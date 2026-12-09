@@ -1,0 +1,204 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notification Centre &amp; Support — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside class="hidden lg:flex w-64 shrink-0 bg-graphite text-on-graphite min-h-[1024px] flex-col justify-between border-r border-sidebar-hover" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="h-16 px-4 flex items-center gap-3 border-b border-sidebar-hover">
+          <div class="w-9 h-9 rounded-md bg-electric-lime flex items-center justify-center text-on-electric-lime shrink-0"><span class="material-symbols-outlined text-xl">alt_route</span></div>
+          <div><span class="font-headline text-title-md text-on-graphite block leading-tight">RouteSync</span><span class="font-label text-label-sm text-sidebar-muted block">Sharda University</span></div>
+        </div>
+        <nav aria-label="Main navigation" class="p-3 flex flex-col gap-1">
+          <a href="../overview-dashboard/MainOverviewDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">dashboard</span><span>Overview</span></a>
+          <a href="../live-fleet/LiveFleetDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">my_location</span><span>Live Fleet</span></a>
+          <a href="../vehicle-directory/VehicleDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">directions_bus</span><span>Vehicles</span></a>
+          <a href="../driver-directory/DriverDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">badge</span><span>Drivers</span></a>
+          <a href="../route-directory/RouteDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">route</span><span>Routes &amp; Stops</span></a>
+          <a href="../passenger-directory/PassengerDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">group</span><span>Passengers</span></a>
+          <a href="../schedule-dashboard/ScheduleDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">calendar_month</span><span>Schedules</span></a>
+          <a href="../trip-management/TripManagement.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">commute</span><span>Trips</span></a>
+          <a href="../attendance-management/AttendanceManagement.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">fact_check</span><span>Attendance</span></a>
+          <a href="#notifications" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-md bg-electric-lime text-on-electric-lime font-label text-label-md"><span class="material-symbols-outlined text-xl">notifications</span><span>Notifications</span></a>
+          <a href="../complaints-incidents/ComplaintsIncidents.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">report_problem</span><span>Complaints</span></a>
+          <a href="../reports-analytics/ReportsAnalytics.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">bar_chart</span><span>Reports</span></a>
+          <a href="../institution-settings/InstitutionSettings.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">settings</span><span>Institution Settings</span></a>
+        </nav>
+      </div>
+      <div class="p-3 border-t border-sidebar-hover flex items-center gap-3">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAbYXV1vn7u0hhckzWkeruePL8KVt-gyKQcscSrYFHSAb0Esc47TLuf9UQ1gF5u2fosIkXC2mQ3OlICktYnSPnKzDqoQiv3QTPoiUvh-ewriNBgAv3cSXPeDqwE_AZhmDw2NW-925L5MvM-eeeiXM2eOl2PjdVps7fz8Zp797vYqiKEBOg_HZf2t8W60j74J34SEbY9niT8su_lQtSwWI1-iKQTJ1Gll0Yt5sQ2vYDwaEZu3X8G" alt="Vikram Mehta" class="w-9 h-9 rounded-full object-cover">
+        <div><span class="font-label text-label-md text-on-graphite block">Vikram Mehta</span><span class="font-label text-label-sm text-sidebar-muted block">Transport Admin</span></div>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-pure-white border-b border-border-grey px-6 flex items-center justify-between">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sage-text">
+          <span class="font-label text-label-md">Sharda University</span>
+          <span class="material-symbols-outlined text-base">chevron_right</span>
+          <span class="font-label text-label-md text-graphite">Notifications</span>
+        </nav>
+        <div class="flex items-center gap-2">
+          <button type="button" data-ntab="compose" class="ntab px-3.5 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-sm">Send Announcement</button>
+          <button type="button" data-ntab="history" class="ntab px-3.5 py-2 rounded-md bg-pure-white border border-border-grey text-graphite font-label text-label-sm">History</button>
+          <button type="button" data-ntab="support" class="ntab px-3.5 py-2 rounded-md bg-pure-white border border-border-grey text-graphite font-label text-label-sm">Reported Support</button>
+        </div>
+      </header>
+
+      <main class="p-6 lg:p-8 flex flex-col gap-6">
+        <!-- Tab 1: Send Notification & Live Mobile Preview -->
+        <section id="npanel-compose" class="npanel grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <h1 class="font-headline text-headline-md text-graphite">Create Announcement</h1>
+            <label class="flex flex-col gap-1"><span class="font-label text-label-md">Title</span><input type="text" value="Route R-04 Delay Notice" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md"></label>
+            <label class="flex flex-col gap-1"><span class="font-label text-label-md">Target audience</span><select class="px-3.5 py-2 rounded-md border border-border-grey text-body-md"><option>Specific Route: Noida City Centre – Campus</option><option>All Passengers (2,140)</option></select></label>
+            <label class="flex flex-col gap-1"><span class="font-label text-label-md">Message</span><textarea rows="3" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md">Vehicle UP 16 BT 4092 is delayed by 12 minutes due to DND Flyway congestion. Updated ETA at Botanical Garden: 08:27 AM.</textarea></label>
+            <button type="button" class="px-5 py-2.5 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md self-start">Send Notification Now</button>
+          </div>
+
+          <div class="lg:col-span-5 bg-graphite text-on-graphite rounded-lg p-6 flex flex-col gap-4">
+            <span class="font-label text-label-sm text-electric-lime">MOBILE APP PREVIEW</span>
+            <div class="p-4 rounded-md bg-pure-white text-graphite flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="font-headline text-title-md">Route R-04 Delay Notice</span><span class="font-label text-label-sm text-sage-text">Now</span></div>
+              <p class="font-body text-body-sm text-sage-text">Vehicle UP 16 BT 4092 is delayed by 12 minutes due to DND Flyway congestion. Updated ETA at Botanical Garden: 08:27 AM.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: History -->
+        <section id="npanel-history" class="npanel hidden bg-pure-white border border-border-grey rounded-lg overflow-hidden">
+          <div class="p-5 border-b border-border-grey"><h2 class="font-headline text-headline-sm text-graphite">Notification History</h2></div>
+          <div class="divide-y divide-border-grey p-5 text-body-sm">
+            <div class="py-3 flex items-center justify-between"><div><span class="font-headline text-title-md text-graphite block">Morning Shift Schedule Active</span><span class="text-sage-text">Target: All Passengers (2,140)</span></div><span class="px-2.5 py-0.5 rounded-full bg-success-surface text-success-text font-label text-label-sm">Delivered · 94% Read</span></div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Restricted Support Communication Monitoring (Screen 40) -->
+        <section id="npanel-support" class="npanel hidden bg-pure-white border border-border-grey rounded-lg p-6 flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div><h2 class="font-headline text-headline-sm text-graphite">Reported Support Escalations</h2><p class="font-body text-body-sm text-sage-text">Restricted view: only conversations flagged by passengers or drivers for transport desk intervention.</p></div>
+            <span class="px-2.5 py-1 rounded-full bg-light-sage font-label text-label-sm text-graphite">Privacy Guarded</span>
+          </div>
+          <div class="p-4 rounded-md bg-warm-ivory border border-border-grey flex items-center justify-between">
+            <div><span class="font-headline text-title-md text-graphite block">Ticket #SUP-402 · Missed Stop Escalation</span><span class="font-body text-body-sm text-sage-text">Passenger: Aarav Sharma · Driver: Rajesh Kumar · Route: Sector 18 – Campus</span></div>
+            <span class="px-2.5 py-0.5 rounded-full bg-warning-surface text-warning-text font-label text-label-sm">Under Review</span>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.ntab');
+      const panels = document.querySelectorAll('.npanel');
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          const target = t.getAttribute('data-ntab');
+          panels.forEach(function (p) { p.classList.toggle('hidden', p.id !== 'npanel-' + target); });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

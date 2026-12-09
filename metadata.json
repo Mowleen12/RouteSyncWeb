@@ -1,0 +1,6 @@
+{
+  "name": "RouteSync — Urban Motion",
+  "description": "Enterprise institutional transport operations console for live fleet telemetry, route and vehicle management, user administration, and real-time analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

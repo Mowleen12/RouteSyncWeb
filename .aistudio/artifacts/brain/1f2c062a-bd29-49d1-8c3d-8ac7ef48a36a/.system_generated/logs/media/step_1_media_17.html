@@ -1,0 +1,287 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Panel: Urban Motion Transport Visual (Graphite) -->
+    <aside class="lg:col-span-6 bg-graphite text-on-graphite p-8 lg:p-12 flex flex-col justify-between min-h-[360px] lg:min-h-[1024px] relative overflow-hidden" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <!-- Brand Wordmark -->
+      <header class="flex items-center justify-between relative z-10">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-md bg-electric-lime flex items-center justify-center text-on-electric-lime">
+            <span class="material-symbols-outlined text-2xl" aria-hidden="true">alt_route</span>
+          </div>
+          <div>
+            <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-graphite tracking-tight block">RouteSync</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted block">Your Journey. Connected.</span>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full border border-sidebar-hover bg-graphite-hover font-label text-label-sm text-electric-lime">Admin Platform</span>
+      </header>
+
+      <!-- Architectural Transit Network Graphic -->
+      <div class="my-10 relative z-10 flex flex-col gap-8">
+        <div class="border border-sidebar-hover rounded-lg bg-graphite-hover/60 p-6">
+          <div class="flex items-center justify-between mb-4">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-sidebar-muted">LIVE CORRIDOR PREVIEW</span>
+            <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-graphite text-electric-lime font-label text-label-sm">
+              <span class="w-2 h-2 rounded-full bg-electric-lime" aria-hidden="true"></span>
+              42 Vehicles Active
+            </span>
+          </div>
+
+          <!-- Minimal Swiss Transit Vector Map -->
+          <svg viewBox="0 0 480 220" class="w-full h-48" role="img" aria-label="Minimal institutional transit route diagram">
+            <!-- Grid lines -->
+            <line x1="0" y1="55" x2="480" y2="55" stroke="#2E3130" stroke-width="1"></line>
+            <line x1="0" y1="110" x2="480" y2="110" stroke="#2E3130" stroke-width="1"></line>
+            <line x1="0" y1="165" x2="480" y2="165" stroke="#2E3130" stroke-width="1"></line>
+            <line x1="120" y1="0" x2="120" y2="220" stroke="#2E3130" stroke-width="1"></line>
+            <line x1="240" y1="0" x2="240" y2="220" stroke="#2E3130" stroke-width="1"></line>
+            <line x1="360" y1="0" x2="360" y2="220" stroke="#2E3130" stroke-width="1"></line>
+
+            <!-- Secondary Route -->
+            <path d="M 40 165 L 150 165 L 220 95 L 430 95" fill="none" stroke="#58605A" stroke-width="2.5" stroke-dasharray="5 5"></path>
+
+            <!-- Primary Active Route (Electric Lime) -->
+            <path d="M 48 145 L 140 145 L 210 68 L 350 68 L 424 125" fill="none" stroke="#D4F36A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></path>
+
+            <!-- Stops -->
+            <circle cx="48" cy="145" r="6" fill="#171A19" stroke="#D4F36A" stroke-width="2.5"></circle>
+            <circle cx="210" cy="68" r="6" fill="#171A19" stroke="#D4F36A" stroke-width="2.5"></circle>
+            <circle cx="350" cy="68" r="7" fill="#D4F36A"></circle>
+            <circle cx="424" cy="125" r="6" fill="#171A19" stroke="#FFFFFF" stroke-width="2.5"></circle>
+
+            <!-- Labels -->
+            <text x="48" y="172" fill="#A9ACAA" font-family="DM Sans, sans-serif" font-size="11">Sector 18</text>
+            <text x="176" y="50" fill="#A9ACAA" font-family="DM Sans, sans-serif" font-size="11">Botanical Garden</text>
+            <text x="318" y="48" fill="#D4F36A" font-family="Sora, sans-serif" font-weight="600" font-size="11">DL 3C AB 1234</text>
+            <text x="355" y="150" fill="#FFFFFF" font-family="DM Sans, sans-serif" font-size="11">University Campus</text>
+          </svg>
+
+          <div class="grid grid-cols-3 gap-4 pt-4 border-t border-sidebar-hover mt-2">
+            <div>
+              <span class="font-label text-label-sm text-sidebar-muted block">On-Time Rate</span>
+              <span class="font-stat text-headline-sm text-on-graphite tabular-nums">96.4%</span>
+            </div>
+            <div>
+              <span class="font-label text-label-sm text-sidebar-muted block">Verified Boarding</span>
+              <span class="font-stat text-headline-sm text-on-graphite tabular-nums">1,842</span>
+            </div>
+            <div>
+              <span class="font-label text-label-sm text-sidebar-muted block">Active Routes</span>
+              <span class="font-stat text-headline-sm text-electric-lime tabular-nums">18</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="max-w-lg">
+          <h1 data-design-text-token="display-lg" class="font-display text-display-lg text-on-graphite text-balance mb-3">Centralised institutional fleet command.</h1>
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-sidebar-muted text-pretty">Coordinate daily campus routes, live GPS telemetry, driver verification, and student attendance from one connected workspace.</p>
+        </div>
+      </div>
+
+      <footer class="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-sidebar-hover text-sidebar-muted relative z-10">
+        <span data-design-text-token="body-sm" class="font-body text-body-sm">Connected with RouteSync Mobile App v4.2</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Multi-Campus Enterprise Ready</span>
+      </footer>
+    </aside>
+
+    <!-- Right Panel: Login Form (Warm Ivory + Pure White Card) -->
+    <main class="lg:col-span-6 bg-warm-ivory p-6 sm:p-12 flex items-center justify-center">
+      <div class="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-8">
+        <div class="mb-8">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text block mb-2">ADMINISTRATOR SIGN IN</span>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite mb-2">Welcome back</h2>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-sage-text">Sign in with your institution credentials to access your fleet operations console.</p>
+        </div>
+
+        <form id="login-form" class="flex flex-col gap-5" novalidate>
+          <!-- Email -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-graphite">Work email</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined text-sage-text text-lg absolute left-3.5 pointer-events-none">mail</span>
+              <input id="login-email" type="email" value="vikram.mehta@sharda.ac.in" placeholder="admin@institution.edu" inputmode="email" required class="w-full pl-10 pr-3.5 py-2.5 rounded-md border border-border-grey bg-pure-white font-body text-body-md text-graphite placeholder:text-sage-text focus:border-graphite focus:ring-1 focus:ring-graphite">
+            </div>
+          </label>
+
+          <!-- Password with Reveal -->
+          <div data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <label for="login-password" data-design-text-token="label-md" class="font-label text-label-md text-graphite">Password</label>
+              <a href="#forgot-password" data-design-text-token="label-md" class="font-label text-label-md text-graphite underline underline-offset-4 hover:text-sage-text">Forgot password?</a>
+            </div>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined text-sage-text text-lg absolute left-3.5 pointer-events-none">lock</span>
+              <input id="login-password" type="password" value="RouteSync@2026" placeholder="Enter your password" autocomplete="current-password" required class="w-full pl-10 pr-11 py-2.5 rounded-md border border-border-grey bg-pure-white font-body text-body-md text-graphite placeholder:text-sage-text focus:border-graphite focus:ring-1 focus:ring-graphite">
+              <button id="toggle-password" type="button" aria-label="Show password" class="absolute right-3 text-sage-text hover:text-graphite p-1">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Remember Me -->
+          <div class="flex items-center justify-between">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" checked class="rounded border-border-grey text-graphite focus:ring-graphite">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-graphite">Keep me signed in on this workstation</span>
+            </label>
+          </div>
+
+          <!-- Role Preview Indicator -->
+          <div class="p-3.5 rounded-md bg-warm-ivory border border-border-grey flex items-start gap-3">
+            <span class="material-symbols-outlined text-graphite text-lg mt-0.5" aria-hidden="true">verified_user</span>
+            <div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-graphite block">Role-Based Access Control</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">Modules adapt automatically for Super Admin, Transport Admin, and Operations Staff.</span>
+            </div>
+          </div>
+
+          <!-- Primary Login CTA -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-electric-lime text-on-electric-lime font-label text-label-lg border border-graphite/10 hover:bg-lime-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Sign In to Console</span>
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
+          </button>
+
+          <div id="login-feedback" class="hidden p-3 rounded-md bg-success-surface text-success-text font-body text-body-sm flex items-center gap-2" role="status">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">check_circle</span>
+            <span>Credentials verified for Sharda University. Redirecting to Overview...</span>
+          </div>
+        </form>
+
+        <div class="mt-8 pt-6 border-t border-border-grey flex flex-wrap items-center justify-between gap-3">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">New institution?</span>
+          <a href="#register-institution" data-design-text-token="label-md" class="font-label text-label-md text-graphite hover:underline underline-offset-4">Register your institution</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const toggleBtn = document.getElementById('toggle-password');
+      const pwdInput = document.getElementById('login-password');
+      const form = document.getElementById('login-form');
+      const feedback = document.getElementById('login-feedback');
+
+      if (toggleBtn && pwdInput) {
+        toggleBtn.addEventListener('click', function () {
+          const isPwd = pwdInput.type === 'password';
+          pwdInput.type = isPwd ? 'text' : 'password';
+          toggleBtn.setAttribute('aria-label', isPwd ? 'Hide password' : 'Show password');
+          toggleBtn.querySelector('span').textContent = isPwd ? 'visibility_off' : 'visibility';
+        });
+      }
+
+      if (form && feedback) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          feedback.classList.remove('hidden');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

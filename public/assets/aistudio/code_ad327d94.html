@@ -1,0 +1,480 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vehicle Directory — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Graphite Sidebar -->
+    <aside id="app-sidebar" class="hidden lg:flex w-64 shrink-0 bg-graphite text-on-graphite min-h-[1024px] flex-col justify-between border-r border-sidebar-hover transition-all duration-panel-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="h-16 px-4 flex items-center justify-between border-b border-sidebar-hover">
+          <a href="../overview-dashboard/MainOverviewDashboard.html" class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-md bg-electric-lime flex items-center justify-center text-on-electric-lime shrink-0">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">alt_route</span>
+            </div>
+            <div class="sidebar-label">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-on-graphite block leading-tight">RouteSync</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted block">Sharda University</span>
+            </div>
+          </a>
+          <button id="sidebar-collapse-btn" type="button" aria-label="Toggle sidebar" class="p-1.5 rounded-sm text-sidebar-muted hover:text-on-graphite hover:bg-sidebar-hover">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <nav aria-label="Main navigation" class="p-3 flex flex-col gap-1">
+          <a href="../overview-dashboard/MainOverviewDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Overview</span>
+          </a>
+          <a href="../live-fleet/LiveFleetDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">my_location</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Live Fleet</span>
+          </a>
+          <a href="#vehicles" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-md bg-electric-lime text-on-electric-lime font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">directions_bus</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Vehicles</span>
+          </a>
+          <a href="../driver-directory/DriverDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">badge</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Drivers</span>
+          </a>
+          <a href="../route-directory/RouteDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">route</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Routes &amp; Stops</span>
+          </a>
+          <a href="#passengers" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">group</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Passengers</span>
+          </a>
+          <a href="#schedules" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">calendar_month</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Schedules</span>
+          </a>
+          <a href="#trips" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">commute</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Trips</span>
+          </a>
+          <a href="#attendance" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">fact_check</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Attendance</span>
+          </a>
+          <a href="#notifications" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">notifications</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Notifications</span>
+          </a>
+          <a href="#complaints" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">report_problem</span>
+              <span class="sidebar-label" data-design-text-token="label-md">Complaints</span>
+            </span>
+            <span class="sidebar-label px-1.5 py-0.5 rounded-full bg-coral text-on-coral font-label text-label-sm tabular-nums">3</span>
+          </a>
+          <a href="#reports" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">bar_chart</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Reports</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">settings</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Institution Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-sidebar-hover">
+        <div class="flex items-center gap-3 p-2 rounded-md hover:bg-sidebar-hover transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAbYXV1vn7u0hhckzWkeruePL8KVt-gyKQcscSrYFHSAb0Esc47TLuf9UQ1gF5u2fosIkXC2mQ3OlICktYnSPnKzDqoQiv3QTPoiUvh-ewriNBgAv3cSXPeDqwE_AZhmDw2NW-925L5MvM-eeeiXM2eOl2PjdVps7fz8Zp797vYqiKEBOg_HZf2t8W60j74J34SEbY9niT8su_lQtSwWI1-iKQTJ1Gll0Yt5sQ2vYDwaEZu3X8G" alt="Vikram Mehta" class="w-9 h-9 rounded-full object-cover shrink-0 border border-sidebar-muted/30">
+          <div class="sidebar-label min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-graphite block">Vikram Mehta</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted block">Transport Admin</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Navigation Bar -->
+      <header class="h-16 bg-pure-white border-b border-border-grey px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" class="lg:hidden w-9 h-9 rounded-md border border-border-grey bg-pure-white flex items-center justify-center text-graphite">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">menu</span>
+          </button>
+          <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sage-text">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Sharda University</span>
+            <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-graphite">Vehicles</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-md border border-border-grey bg-warm-ivory">
+            <span class="material-symbols-outlined text-base text-graphite" aria-hidden="true">apartment</span>
+            <select aria-label="Select campus" class="bg-transparent border-0 p-0 pr-6 font-label text-label-md text-graphite focus:ring-0 cursor-pointer">
+              <option>All Campuses (3)</option>
+              <option>Greater Noida Main</option>
+              <option>Sector 18 Hub</option>
+            </select>
+          </div>
+          <div class="relative hidden lg:block w-64">
+            <span class="material-symbols-outlined text-sage-text text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search fleet, routes, drivers..." class="w-full pl-9 pr-3 py-1.5 rounded-md border border-border-grey bg-warm-ivory/60 font-body text-body-sm text-graphite placeholder:text-sage-text focus:border-graphite focus:ring-0">
+          </div>
+          <button type="button" aria-label="Notifications (3 unread)" class="relative w-9 h-9 rounded-md border border-border-grey bg-pure-white flex items-center justify-center text-graphite hover:bg-light-sage">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">notifications</span>
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-coral text-on-coral font-label text-label-sm flex items-center justify-center tabular-nums">3</span>
+          </button>
+          <button type="button" aria-label="Help and documentation" class="w-9 h-9 rounded-md border border-border-grey bg-pure-white flex items-center justify-center text-graphite hover:bg-light-sage">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">help_outline</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="p-6 lg:p-8 flex flex-col gap-6">
+        <!-- Page Header -->
+        <section class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite">Vehicle Directory</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-sage-text">Manage institutional buses, seating capacities, GPS hardware, and compliance documents.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-pure-white text-graphite font-label text-label-md border border-border-grey hover:bg-light-sage">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">download</span>
+              <span>Export CSV</span>
+            </button>
+            <button id="open-add-vehicle" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-electric-lime text-on-electric-lime font-label text-label-md border border-graphite/10 hover:bg-lime-tint">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+              <span>Add Vehicle</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Interactive Data Table -->
+        <section data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive" class="bg-pure-white border border-border-grey rounded-lg overflow-hidden">
+          <div class="p-4 border-b border-border-grey flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="relative w-64">
+                <span class="material-symbols-outlined text-sage-text text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                <input id="vehicle-search" type="search" placeholder="Search registration or model..." class="w-full pl-9 pr-3 py-2 rounded-md border border-border-grey bg-warm-ivory/60 font-body text-body-sm text-graphite placeholder:text-sage-text focus:border-graphite focus:ring-0">
+              </div>
+              <select id="vehicle-status-filter" aria-label="Filter by status" class="px-3 py-2 rounded-md border border-border-grey bg-pure-white font-label text-label-sm text-graphite focus:border-graphite focus:ring-0">
+                <option value="all">All Statuses</option>
+                <option value="On Route">On Route</option>
+                <option value="Delayed">Delayed</option>
+                <option value="Idle">Idle</option>
+                <option value="Maintenance">Maintenance</option>
+                <option value="Offline">Offline</option>
+              </select>
+            </div>
+            <span class="font-label text-label-sm text-sage-text tabular-nums">Showing 1–5 of 48 vehicles</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-light-sage/60 border-b border-border-grey">
+                <tr>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-sage-text">Registration</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-sage-text">Model &amp; Type</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-sage-text">Capacity</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-sage-text">Assigned Driver</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-sage-text">Assigned Route</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-sage-text">Availability</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-sage-text">Status</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-sage-text text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="vehicle-tbody" class="divide-y divide-border-grey">
+                <tr class="vehicle-row hover:bg-warm-ivory/60" data-status="On Route">
+                  <td class="px-4 py-3.5 font-headline text-title-md text-graphite tabular-nums">
+                    <a href="../vehicle-details/VehicleDetails.html" class="hover:underline underline-offset-4">DL 3C AB 1234</a>
+                  </td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite">Tata Starbus Ultra · AC Bus</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite tabular-nums">42 seats</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite">Rajesh Kumar</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-sage-text">Sector 18 – University Campus</td>
+                  <td class="px-4 py-3.5 font-label text-label-sm text-graphite">In Trip</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-success-surface text-success-text font-label text-label-sm">On Route</span></td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center gap-2">
+                      <a href="../vehicle-details/VehicleDetails.html" class="px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Details</a>
+                      <button type="button" class="edit-vehicle-btn px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Edit</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="vehicle-row hover:bg-warm-ivory/60" data-status="Delayed">
+                  <td class="px-4 py-3.5 font-headline text-title-md text-graphite tabular-nums">UP 16 BT 4092</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite">Ashok Leyland Oyster · AC Bus</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite tabular-nums">40 seats</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite">Mahesh Verma</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-sage-text">Noida City Centre – Campus</td>
+                  <td class="px-4 py-3.5 font-label text-label-sm text-graphite">In Trip</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-coral-surface text-coral-text font-label text-label-sm">Delayed</span></td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center gap-2">
+                      <a href="../vehicle-details/VehicleDetails.html" class="px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Details</a>
+                      <button type="button" class="edit-vehicle-btn px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Edit</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="vehicle-row hover:bg-warm-ivory/60" data-status="Offline">
+                  <td class="px-4 py-3.5 font-headline text-title-md text-graphite tabular-nums">DL 1P C 8821</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite">Eicher Skyline Pro · Standard</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite tabular-nums">40 seats</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite">Anil Chauhan</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-sage-text">Pari Chowk – North Gate</td>
+                  <td class="px-4 py-3.5 font-label text-label-sm text-coral-text">GPS Check</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-light-sage text-sage-text font-label text-label-sm">Offline</span></td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center gap-2">
+                      <a href="../vehicle-details/VehicleDetails.html" class="px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Details</a>
+                      <button type="button" class="edit-vehicle-btn px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Edit</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="vehicle-row hover:bg-warm-ivory/60" data-status="Idle">
+                  <td class="px-4 py-3.5 font-headline text-title-md text-graphite tabular-nums">UP 16 AT 1190</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite">Force Traveller · Shuttle</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite tabular-nums">26 seats</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-sage-text">Unassigned</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-sage-text">Main Transport Bay</td>
+                  <td class="px-4 py-3.5 font-label text-label-sm text-graphite">Available</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-warm-ivory border border-border-grey text-sage-text font-label text-label-sm">Idle</span></td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center gap-2">
+                      <a href="../vehicle-details/VehicleDetails.html" class="px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Details</a>
+                      <button type="button" class="edit-vehicle-btn px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Edit</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="vehicle-row hover:bg-warm-ivory/60" data-status="Maintenance">
+                  <td class="px-4 py-3.5 font-headline text-title-md text-graphite tabular-nums">DL 3C XY 9045</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite">Tata Marcopolo · AC Bus</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-graphite tabular-nums">45 seats</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-sage-text">Workshop</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-sage-text">Depot Bay 2</td>
+                  <td class="px-4 py-3.5 font-label text-label-sm text-warning-text">Unavailable</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-warning-surface text-warning-text font-label text-label-sm">Maintenance</span></td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center gap-2">
+                      <a href="../vehicle-details/VehicleDetails.html" class="px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Details</a>
+                      <button type="button" class="edit-vehicle-btn px-2.5 py-1 rounded-sm border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Edit</button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="p-4 border-t border-border-grey flex items-center justify-between">
+            <span class="font-body text-body-sm text-sage-text tabular-nums">Page 1 of 10</span>
+            <div class="flex items-center gap-2">
+              <button type="button" class="px-3 py-1.5 rounded-sm border border-border-grey font-label text-label-md text-sage-text hover:bg-light-sage">Previous</button>
+              <button type="button" class="px-3 py-1.5 rounded-sm border border-border-grey font-label text-label-md text-graphite hover:bg-light-sage">Next</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add / Edit Vehicle Modal (Screens 10 & 11) -->
+  <div id="vehicle-modal" class="hidden fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="vehicle-modal-title">
+    <div class="w-full max-w-2xl bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-5 max-h-[921px] overflow-y-auto" data-stitch-vh="max-h-[921px]===max-h-[90vh]">
+      <header class="flex items-center justify-between pb-4 border-b border-border-grey">
+        <div>
+          <h2 id="vehicle-modal-title" class="font-headline text-headline-md text-graphite">Add New Vehicle</h2>
+          <p class="font-body text-body-sm text-sage-text">Register a vehicle to Sharda University&#39;s fleet inventory.</p>
+        </div>
+        <button id="close-vehicle-modal" type="button" aria-label="Close modal" class="w-9 h-9 rounded-md border border-border-grey flex items-center justify-center text-graphite hover:bg-light-sage">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <form id="vehicle-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">Registration number</span>
+          <input type="text" placeholder="DL 3C AB 1234" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">Vehicle model</span>
+          <input type="text" placeholder="Tata Starbus Ultra" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">Vehicle type</span>
+          <select class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+            <option>AC Bus</option>
+            <option>Standard Bus</option>
+            <option>Shuttle</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">Seating capacity</span>
+          <input type="number" value="42" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite tabular-nums focus:border-graphite focus:ring-1 focus:ring-graphite">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">Fuel type</span>
+          <select class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+            <option>CNG</option>
+            <option>Diesel</option>
+            <option>Electric</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">GPS device ID</span>
+          <input type="text" placeholder="RS-GPS-982104" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">Insurance expiry</span>
+          <input type="date" value="2027-08-15" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">Fitness certificate expiry</span>
+          <input type="date" value="2027-03-20" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+        </label>
+        <label class="sm:col-span-2 flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-graphite">Campus assignment</span>
+          <select class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite focus:border-graphite focus:ring-1 focus:ring-graphite">
+            <option>Greater Noida Main</option>
+            <option>Sector 18 Hub</option>
+          </select>
+        </label>
+      </form>
+
+      <footer class="pt-4 border-t border-border-grey flex items-center justify-end gap-3">
+        <button id="cancel-vehicle-modal" type="button" class="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite hover:bg-light-sage">Cancel</button>
+        <button id="save-vehicle-btn" type="button" class="px-5 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md hover:bg-lime-tint">Save Vehicle</button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modal = document.getElementById('vehicle-modal');
+      const modalTitle = document.getElementById('vehicle-modal-title');
+      document.getElementById('open-add-vehicle').addEventListener('click', function () {
+        modalTitle.textContent = 'Add New Vehicle';
+        modal.classList.remove('hidden');
+      });
+      document.querySelectorAll('.edit-vehicle-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          modalTitle.textContent = 'Edit Vehicle';
+          modal.classList.remove('hidden');
+        });
+      });
+      document.getElementById('close-vehicle-modal').addEventListener('click', function () { modal.classList.add('hidden'); });
+      document.getElementById('cancel-vehicle-modal').addEventListener('click', function () { modal.classList.add('hidden'); });
+      document.getElementById('save-vehicle-btn').addEventListener('click', function () { modal.classList.add('hidden'); });
+
+      const statusFilter = document.getElementById('vehicle-status-filter');
+      const rows = document.querySelectorAll('.vehicle-row');
+      statusFilter.addEventListener('change', function (e) {
+        const val = e.target.value;
+        rows.forEach(function (r) {
+          r.classList.toggle('hidden', val !== 'all' && r.getAttribute('data-status') !== val);
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

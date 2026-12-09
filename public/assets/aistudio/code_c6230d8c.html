@@ -1,0 +1,652 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview Dashboard — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Graphite Sidebar -->
+    <aside id="app-sidebar" class="hidden lg:flex w-64 shrink-0 bg-graphite text-on-graphite min-h-[1024px] flex-col justify-between border-r border-sidebar-hover transition-all duration-panel-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-16 px-4 flex items-center justify-between border-b border-sidebar-hover">
+          <a href="#overview" class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-md bg-electric-lime flex items-center justify-center text-on-electric-lime shrink-0">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">alt_route</span>
+            </div>
+            <div class="sidebar-label">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-on-graphite block leading-tight">RouteSync</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted block">Sharda University</span>
+            </div>
+          </a>
+          <button id="sidebar-collapse-btn" type="button" aria-label="Toggle sidebar" class="p-1.5 rounded-sm text-sidebar-muted hover:text-on-graphite hover:bg-sidebar-hover">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Main navigation" class="p-3 flex flex-col gap-1">
+          <a href="#overview" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-md bg-electric-lime text-on-electric-lime font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Overview</span>
+          </a>
+          <a href="../live-fleet/LiveFleetDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">my_location</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Live Fleet</span>
+          </a>
+          <a href="#vehicles" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">directions_bus</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Vehicles</span>
+          </a>
+          <a href="#drivers" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">badge</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Drivers</span>
+          </a>
+          <a href="#routes" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">route</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Routes &amp; Stops</span>
+          </a>
+          <a href="#passengers" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">group</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Passengers</span>
+          </a>
+          <a href="#schedules" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">calendar_month</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Schedules</span>
+          </a>
+          <a href="#trips" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">commute</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Trips</span>
+          </a>
+          <a href="#attendance" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">fact_check</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Attendance</span>
+          </a>
+          <a href="#notifications" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">notifications</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Notifications</span>
+          </a>
+          <a href="#complaints" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">report_problem</span>
+              <span class="sidebar-label" data-design-text-token="label-md">Complaints</span>
+            </span>
+            <span class="sidebar-label px-1.5 py-0.5 rounded-full bg-coral text-on-coral font-label text-label-sm tabular-nums">3</span>
+          </a>
+          <a href="#reports" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">bar_chart</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Reports</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">settings</span>
+            <span class="sidebar-label" data-design-text-token="label-md">Institution Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- User Profile at Bottom -->
+      <div class="p-3 border-t border-sidebar-hover">
+        <div class="flex items-center gap-3 p-2 rounded-md hover:bg-sidebar-hover transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAbYXV1vn7u0hhckzWkeruePL8KVt-gyKQcscSrYFHSAb0Esc47TLuf9UQ1gF5u2fosIkXC2mQ3OlICktYnSPnKzDqoQiv3QTPoiUvh-ewriNBgAv3cSXPeDqwE_AZhmDw2NW-925L5MvM-eeeiXM2eOl2PjdVps7fz8Zp797vYqiKEBOg_HZf2t8W60j74J34SEbY9niT8su_lQtSwWI1-iKQTJ1Gll0Yt5sQ2vYDwaEZu3X8G" alt="Vikram Mehta" class="w-9 h-9 rounded-full object-cover shrink-0 border border-sidebar-muted/30">
+          <div class="sidebar-label min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-graphite block">Vikram Mehta</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted block">Transport Admin</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Navigation Bar -->
+      <header class="h-16 bg-pure-white border-b border-border-grey px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" class="lg:hidden w-9 h-9 rounded-md border border-border-grey bg-pure-white flex items-center justify-center text-graphite">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">menu</span>
+          </button>
+          <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sage-text">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Sharda University</span>
+            <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-graphite">Overview</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Institution / Campus Switcher -->
+          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-md border border-border-grey bg-warm-ivory">
+            <span class="material-symbols-outlined text-base text-graphite" aria-hidden="true">apartment</span>
+            <select id="campus-switcher" aria-label="Select campus" class="bg-transparent border-0 p-0 pr-6 font-label text-label-md text-graphite focus:ring-0 cursor-pointer">
+              <option value="all">All Campuses (3)</option>
+              <option value="gn">Greater Noida Main</option>
+              <option value="noida">Sector 18 Hub</option>
+            </select>
+          </div>
+
+          <!-- Global Search -->
+          <div class="relative hidden lg:block w-64">
+            <span class="material-symbols-outlined text-sage-text text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search fleet, routes, drivers..." class="w-full pl-9 pr-3 py-1.5 rounded-md border border-border-grey bg-warm-ivory/60 font-body text-body-sm text-graphite placeholder:text-sage-text focus:border-graphite focus:ring-0">
+          </div>
+
+          <!-- Notification & Help -->
+          <button type="button" aria-label="Notifications (3 unread)" class="relative w-9 h-9 rounded-md border border-border-grey bg-pure-white flex items-center justify-center text-graphite hover:bg-light-sage">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">notifications</span>
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-coral text-on-coral font-label text-label-sm flex items-center justify-center tabular-nums">3</span>
+          </button>
+          <button type="button" aria-label="Help and documentation" class="w-9 h-9 rounded-md border border-border-grey bg-pure-white flex items-center justify-center text-graphite hover:bg-light-sage">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">help_outline</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Canvas -->
+      <main class="p-6 lg:p-8 flex flex-col gap-6">
+
+        <!-- Page Greeting & Action Header -->
+        <section class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text block mb-1">SATURDAY, 05 DEC 2026 · MORNING SHIFT</span>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite">Good morning, Vikram Mehta</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-sage-text">Sharda University Transport Operations · 42 of 48 vehicles currently deployed.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-pure-white text-graphite font-label text-label-md border border-border-grey hover:bg-light-sage transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">download</span>
+              <span data-design-text-token="label-md">Export Daily Brief</span>
+            </button>
+            <a href="../live-fleet/LiveFleetDashboard.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-electric-lime text-on-electric-lime font-label text-label-md border border-graphite/10 hover:bg-lime-tint transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">my_location</span>
+              <span data-design-text-token="label-md">View Full Fleet</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Key Statistics Row (8 Metrics in Clean Architectural Grid) -->
+        <section aria-label="Fleet key statistics" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text">Total Vehicles</span>
+              <span class="material-symbols-outlined text-sage-text text-lg" aria-hidden="true">directions_bus</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span id="stat-total-vehicles" data-design-text-token="stat-lg" class="font-stat text-stat-lg text-graphite tabular-nums">48</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text">3 campuses</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text">Active Vehicles</span>
+              <span class="w-2.5 h-2.5 rounded-full bg-electric-lime border border-graphite" aria-hidden="true"></span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span id="stat-active-vehicles" data-design-text-token="stat-lg" class="font-stat text-stat-lg text-graphite tabular-nums">42</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text">87.5% fleet</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text">Vehicles on Route</span>
+              <span class="material-symbols-outlined text-sage-text text-lg" aria-hidden="true">route</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span id="stat-on-route" data-design-text-token="stat-lg" class="font-stat text-stat-lg text-graphite tabular-nums">38</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text">4 idle at hub</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text">Available Vehicles</span>
+              <span class="material-symbols-outlined text-sage-text text-lg" aria-hidden="true">check_circle</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span data-design-text-token="stat-lg" class="font-stat text-stat-lg text-graphite tabular-nums">6</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text">2 in maintenance</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text">Total Drivers</span>
+              <span class="material-symbols-outlined text-sage-text text-lg" aria-hidden="true">badge</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span data-design-text-token="stat-lg" class="font-stat text-stat-lg text-graphite tabular-nums">54</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text">48 on duty</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text">Registered Passengers</span>
+              <span class="material-symbols-outlined text-sage-text text-lg" aria-hidden="true">group</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span data-design-text-token="stat-lg" class="font-stat text-stat-lg text-graphite tabular-nums">2,140</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text">Students &amp; Staff</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-sage-text">Active Trips</span>
+              <span class="material-symbols-outlined text-sage-text text-lg" aria-hidden="true">commute</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span data-design-text-token="stat-lg" class="font-stat text-stat-lg text-graphite tabular-nums">38</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text">Morning pickup</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-pure-white border border-coral/40 rounded-lg p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-coral-text">Delayed Trips</span>
+              <span class="material-symbols-outlined text-coral-text text-lg" aria-hidden="true">schedule</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span data-design-text-token="stat-lg" class="font-stat text-stat-lg text-coral-text tabular-nums">3</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-coral-text">Avg +11 mins</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Primary Split: Live Fleet Overview + Today's Operations & Attendance -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+
+          <!-- Live Fleet Overview Map Preview (7 cols) -->
+          <div class="xl:col-span-7 bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <header class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-graphite">Live Fleet Overview</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">Real-time corridor positions across Delhi-NCR &amp; Greater Noida</p>
+              </div>
+              <a href="../live-fleet/LiveFleetDashboard.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-graphite text-on-graphite font-label text-label-md hover:bg-graphite-hover transition-colors duration-state-change">
+                <span data-design-text-token="label-md">View Full Fleet</span>
+                <span class="material-symbols-outlined text-base" aria-hidden="true">open_in_new</span>
+              </a>
+            </header>
+
+            <!-- Architectural Map Preview -->
+            <div class="relative rounded-md border border-border-grey bg-warm-ivory overflow-hidden min-h-[290px]">
+              <svg viewBox="0 0 640 300" class="w-full h-72 block" role="img" aria-label="Live fleet map preview">
+                <!-- Subtle map road grid -->
+                <rect width="640" height="300" fill="#F5F3EB"></rect>
+                <path d="M 0 90 L 640 90 M 0 190 L 640 190 M 140 0 L 140 300 M 320 0 L 320 300 M 500 0 L 500 300" stroke="#E4E5DE" stroke-width="1.5"></path>
+                <path d="M 40 260 L 190 210 L 360 140 L 590 70" fill="none" stroke="#E7EAE2" stroke-width="10" stroke-linecap="round"></path>
+
+                <!-- Active Route Path -->
+                <path d="M 70 230 L 190 210 L 320 155 L 480 110 L 570 75" fill="none" stroke="#171A19" stroke-width="3" stroke-linecap="round"></path>
+                <path d="M 70 230 L 190 210 L 320 155" fill="none" stroke="#D4F36A" stroke-width="4" stroke-linecap="round"></path>
+
+                <!-- Stop Nodes -->
+                <circle cx="70" cy="230" r="6" fill="#FFFFFF" stroke="#171A19" stroke-width="2.5"></circle>
+                <text x="52" y="252" fill="#58605A" font-family="DM Sans, sans-serif" font-size="11" font-weight="600">Sector 18</text>
+
+                <circle cx="320" cy="155" r="6" fill="#FFFFFF" stroke="#171A19" stroke-width="2.5"></circle>
+                <text x="278" y="180" fill="#58605A" font-family="DM Sans, sans-serif" font-size="11" font-weight="600">Botanical Garden</text>
+
+                <circle cx="570" cy="75" r="7" fill="#171A19"></circle>
+                <text x="488" y="58" fill="#171A19" font-family="Sora, sans-serif" font-size="11" font-weight="600">University Campus</text>
+
+                <!-- Active Vehicle Marker: DL 3C AB 1234 -->
+                <g transform="translate(260, 178)">
+                  <rect x="-48" y="-34" width="96" height="22" rx="6" fill="#171A19"></rect>
+                  <text x="0" y="-19" text-anchor="middle" fill="#D4F36A" font-family="Sora, sans-serif" font-size="10" font-weight="600">DL 3C AB 1234</text>
+                  <circle cx="0" cy="0" r="10" fill="#D4F36A" stroke="#171A19" stroke-width="2.5"></circle>
+                </g>
+
+                <!-- Delayed Vehicle Marker -->
+                <g transform="translate(430, 215)">
+                  <rect x="-44" y="-32" width="88" height="20" rx="6" fill="#FFEDEA" stroke="#E76B58" stroke-width="1"></rect>
+                  <text x="0" y="-18" text-anchor="middle" fill="#852317" font-family="DM Sans, sans-serif" font-size="10" font-weight="600">UP 16 BT 4092</text>
+                  <circle cx="0" cy="0" r="8" fill="#E76B58" stroke="#171A19" stroke-width="2"></circle>
+                </g>
+              </svg>
+
+              <!-- Floating Status Strip -->
+              <div class="absolute bottom-3 left-3 right-3 bg-pure-white/95 border border-border-grey rounded-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-4">
+                  <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-graphite">
+                    <span class="w-2.5 h-2.5 rounded-full bg-electric-lime border border-graphite" aria-hidden="true"></span>
+                    On Route (38)
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-coral-text">
+                    <span class="w-2.5 h-2.5 rounded-full bg-coral" aria-hidden="true"></span>
+                    Delayed (3)
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-sage-text">
+                    <span class="w-2.5 h-2.5 rounded-full bg-muted-sage" aria-hidden="true"></span>
+                    Idle (4)
+                  </span>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text tabular-nums">GPS Sync: 4s ago</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Today's Operations + Attendance Overview (5 cols) -->
+          <div class="xl:col-span-5 flex flex-col gap-6">
+
+            <!-- Today's Operations -->
+            <section class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-graphite">Today&#39;s Operations</h2>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text tabular-nums">86 Total Trips</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div class="p-3 rounded-md bg-warm-ivory border border-border-grey">
+                  <span class="font-label text-label-sm text-sage-text block">Scheduled</span>
+                  <span class="font-stat text-headline-md text-graphite tabular-nums">86</span>
+                </div>
+                <div class="p-3 rounded-md bg-success-surface border border-border-grey">
+                  <span class="font-label text-label-sm text-success-text block">Completed</span>
+                  <span class="font-stat text-headline-md text-success-text tabular-nums">41</span>
+                </div>
+                <div class="p-3 rounded-md bg-lime-tint border border-graphite/20">
+                  <span class="font-label text-label-sm text-graphite block">Ongoing</span>
+                  <span class="font-stat text-headline-md text-graphite tabular-nums">38</span>
+                </div>
+                <div class="p-3 rounded-md bg-coral-surface border border-coral/30">
+                  <span class="font-label text-label-sm text-coral-text block">Delayed</span>
+                  <span class="font-stat text-headline-md text-coral-text tabular-nums">3</span>
+                </div>
+                <div class="p-3 rounded-md bg-light-sage border border-border-grey">
+                  <span class="font-label text-label-sm text-sage-text block">Cancelled</span>
+                  <span class="font-stat text-headline-md text-graphite tabular-nums">4</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Attendance Overview (Strictly separated: Self-reported vs Driver-verified) -->
+            <section class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-graphite">Attendance Overview</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">Morning Pickup · Self-reported status</p>
+                </div>
+                <span data-design-text-token="headline-md" class="font-stat text-headline-md text-graphite tabular-nums">2,140</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3">
+                <div class="p-3 rounded-md bg-warm-ivory border border-border-grey">
+                  <span class="font-label text-label-sm text-sage-text block">Present</span>
+                  <span class="font-stat text-headline-sm text-graphite tabular-nums">1,892</span>
+                </div>
+                <div class="p-3 rounded-md bg-warm-ivory border border-border-grey">
+                  <span class="font-label text-label-sm text-sage-text block">Absent</span>
+                  <span class="font-stat text-headline-sm text-graphite tabular-nums">146</span>
+                </div>
+                <div class="p-3 rounded-md bg-warm-ivory border border-border-grey">
+                  <span class="font-label text-label-sm text-sage-text block">Pending</span>
+                  <span class="font-stat text-headline-sm text-graphite tabular-nums">102</span>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-border-grey flex items-center justify-between text-body-sm">
+                <span class="text-sage-text">Driver-verified boarding (separate log)</span>
+                <span class="font-label text-label-md text-graphite tabular-nums">1,842 boarded</span>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Bottom Split: Recent Activity + Operational Alerts -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+          <!-- Recent Activity (7 cols) -->
+          <div class="lg:col-span-7 bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <header class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-graphite">Recent Activity</h2>
+              <a href="#trips" class="font-label text-label-md text-graphite hover:underline underline-offset-4">View all logs</a>
+            </header>
+            <div class="divide-y divide-border-grey">
+              <div class="py-3 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3">
+                  <span class="w-8 h-8 rounded-md bg-lime-tint border border-border-grey flex items-center justify-center text-graphite shrink-0">
+                    <span class="material-symbols-outlined text-lg" aria-hidden="true">play_arrow</span>
+                  </span>
+                  <div>
+                    <p data-design-text-token="body-md" class="font-body text-body-md text-graphite">Trip started · <span class="font-medium">Sector 18 – University Campus</span></p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">Vehicle DL 3C AB 1234 · Driver Rajesh Kumar</p>
+                  </div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text tabular-nums shrink-0">07:45 AM</span>
+              </div>
+
+              <div class="py-3 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3">
+                  <span class="w-8 h-8 rounded-md bg-light-sage flex items-center justify-center text-graphite shrink-0">
+                    <span class="material-symbols-outlined text-lg" aria-hidden="true">location_on</span>
+                  </span>
+                  <div>
+                    <p data-design-text-token="body-md" class="font-body text-body-md text-graphite">Vehicle arrived at <span class="font-medium">Botanical Garden</span></p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">14 passengers boarded · Aarav Sharma verified</p>
+                  </div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text tabular-nums shrink-0">08:02 AM</span>
+              </div>
+
+              <div class="py-3 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3">
+                  <span class="w-8 h-8 rounded-md bg-light-sage flex items-center justify-center text-graphite shrink-0">
+                    <span class="material-symbols-outlined text-lg" aria-hidden="true">person_add</span>
+                  </span>
+                  <div>
+                    <p data-design-text-token="body-md" class="font-body text-body-md text-graphite">Passenger assignment updated</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">12 new Engineering students assigned to Route R-04</p>
+                  </div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text tabular-nums shrink-0">07:30 AM</span>
+              </div>
+
+              <div class="py-3 flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3">
+                  <span class="w-8 h-8 rounded-md bg-coral-surface flex items-center justify-center text-coral-text shrink-0">
+                    <span class="material-symbols-outlined text-lg" aria-hidden="true">warning</span>
+                  </span>
+                  <div>
+                    <p data-design-text-token="body-md" class="font-body text-body-md text-graphite">Route delay notification sent</p>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">UP 16 BT 4092 delayed by 12 mins near DND Flyway</p>
+                  </div>
+                </div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-sage-text tabular-nums shrink-0">08:10 AM</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Operational Alerts (5 cols) -->
+          <div class="lg:col-span-5 bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <header class="flex items-center justify-between">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-graphite">Operational Alerts</h2>
+              <span class="px-2.5 py-1 rounded-full bg-coral-surface text-coral-text font-label text-label-sm tabular-nums">4 Active</span>
+            </header>
+
+            <div class="flex flex-col gap-3">
+              <div class="p-3.5 rounded-md bg-coral-surface/60 border border-coral/30 flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                  <span class="material-symbols-outlined text-coral-text text-lg mt-0.5" aria-hidden="true">gps_off</span>
+                  <div>
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-coral-text block">GPS Signal Unavailable</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-graphite">DL 1P C 8821 · Last ping 18 mins ago</span>
+                  </div>
+                </div>
+                <button type="button" class="font-label text-label-sm text-coral-text underline underline-offset-2 shrink-0">Inspect</button>
+              </div>
+
+              <div class="p-3.5 rounded-md bg-coral-surface/60 border border-coral/30 flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                  <span class="material-symbols-outlined text-coral-text text-lg mt-0.5" aria-hidden="true">schedule</span>
+                  <div>
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-coral-text block">Delayed Trip (+12 mins)</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-graphite">UP 16 BT 4092 · Noida Expressway congestion</span>
+                  </div>
+                </div>
+                <button type="button" class="font-label text-label-sm text-coral-text underline underline-offset-2 shrink-0">Notify</button>
+              </div>
+
+              <div class="p-3.5 rounded-md bg-warning-surface/70 border border-border-grey flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                  <span class="material-symbols-outlined text-warning-text text-lg mt-0.5" aria-hidden="true">build</span>
+                  <div>
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-warning-text block">Maintenance Due in 3 Days</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-graphite">DL 3C AB 1234 · Brake &amp; fitness check</span>
+                  </div>
+                </div>
+                <button type="button" class="font-label text-label-sm text-graphite underline underline-offset-2 shrink-0">Schedule</button>
+              </div>
+
+              <div class="p-3.5 rounded-md bg-warm-ivory border border-border-grey flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                  <span class="material-symbols-outlined text-sage-text text-lg mt-0.5" aria-hidden="true">person_off</span>
+                  <div>
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-graphite block">Driver Unavailable</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-sage-text">Suresh Yadav on medical leave · Evening shift</span>
+                  </div>
+                </div>
+                <button type="button" class="font-label text-label-sm text-graphite underline underline-offset-2 shrink-0">Reassign</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const sidebar = document.getElementById('app-sidebar');
+      const collapseBtn = document.getElementById('sidebar-collapse-btn');
+      const labels = document.querySelectorAll('.sidebar-label');
+      const campusSwitcher = document.getElementById('campus-switcher');
+
+      if (collapseBtn && sidebar) {
+        collapseBtn.addEventListener('click', function () {
+          const isCollapsed = sidebar.classList.contains('w-20');
+          sidebar.classList.toggle('w-64', isCollapsed);
+          sidebar.classList.toggle('w-20', !isCollapsed);
+          labels.forEach(function (el) {
+            el.classList.toggle('hidden', !isCollapsed);
+          });
+        });
+      }
+
+      if (campusSwitcher) {
+        const mapCounts = {
+          all: { total: '48', active: '42', route: '38' },
+          gn: { total: '28', active: '25', route: '23' },
+          noida: { total: '20', active: '17', route: '15' }
+        };
+        campusSwitcher.addEventListener('change', function (e) {
+          const c = mapCounts[e.target.value] || mapCounts.all;
+          document.getElementById('stat-total-vehicles').textContent = c.total;
+          document.getElementById('stat-active-vehicles').textContent = c.active;
+          document.getElementById('stat-on-route').textContent = c.route;
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

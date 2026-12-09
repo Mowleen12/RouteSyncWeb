@@ -1,0 +1,241 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Institution Registration &amp; Invitation — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Graphite Rail -->
+    <aside class="lg:col-span-5 bg-graphite text-on-graphite p-8 lg:p-12 flex flex-col justify-between min-h-[280px] lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <header class="flex items-center justify-between">
+        <a href="../admin-login/AdminLogin.html" class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-md bg-electric-lime flex items-center justify-center text-on-electric-lime">
+            <span class="material-symbols-outlined text-2xl" aria-hidden="true">alt_route</span>
+          </div>
+          <div>
+            <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-graphite block">RouteSync</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted block">Your Journey. Connected.</span>
+          </div>
+        </a>
+      </header>
+
+      <div class="my-10 flex flex-col gap-6">
+        <h1 data-design-text-token="display-lg" class="font-display text-display-lg text-on-graphite text-balance">Onboard your institution in minutes.</h1>
+        <p data-design-text-token="body-lg" class="font-body text-body-lg text-sidebar-muted">Built for multi-campus schools, colleges, universities, and corporate offices running daily shuttle operations.</p>
+        <div class="p-5 rounded-lg border border-sidebar-hover bg-graphite-hover/60 flex flex-col gap-3">
+          <span class="font-label text-label-sm text-electric-lime">INCLUDED IN ENTERPRISE</span>
+          <ul class="flex flex-col gap-2 text-body-sm text-on-graphite">
+            <li class="flex items-center gap-2"><span class="material-symbols-outlined text-electric-lime text-base" aria-hidden="true">check_circle</span>Multi-campus fleet &amp; route separation</li>
+            <li class="flex items-center gap-2"><span class="material-symbols-outlined text-electric-lime text-base" aria-hidden="true">check_circle</span>Role-based access for Admins &amp; Staff</li>
+            <li class="flex items-center gap-2"><span class="material-symbols-outlined text-electric-lime text-base" aria-hidden="true">check_circle</span>Live sync with Student &amp; Driver mobile apps</li>
+          </ul>
+        </div>
+      </div>
+
+      <footer class="pt-6 border-t border-sidebar-hover text-sidebar-muted flex items-center justify-between">
+        <span class="font-body text-body-sm">Already registered?</span>
+        <a href="../admin-login/AdminLogin.html" class="font-label text-label-md text-electric-lime hover:underline underline-offset-4">Sign in</a>
+      </footer>
+    </aside>
+
+    <!-- Right Registration & Invitation Form -->
+    <main class="lg:col-span-7 bg-warm-ivory p-6 sm:p-12 flex items-center justify-center">
+      <div class="w-full max-w-xl bg-pure-white border border-border-grey rounded-lg p-8 flex flex-col gap-6">
+        <div class="flex items-center gap-2 p-1 rounded-md bg-warm-ivory border border-border-grey" role="tablist">
+          <button type="button" data-regtab="register" class="regtab flex-1 py-2 rounded-sm bg-graphite text-on-graphite font-label text-label-sm">Register Institution</button>
+          <button type="button" data-regtab="invite" class="regtab flex-1 py-2 rounded-sm text-sage-text font-label text-label-sm hover:text-graphite">Accept Admin Invitation</button>
+        </div>
+
+        <!-- Tab 1: Institution Registration -->
+        <form id="panel-register" class="regpanel grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <h2 class="font-headline text-headline-md text-graphite">Register your institution</h2>
+            <p class="font-body text-body-sm text-sage-text">Create a Super Admin workspace and launch the guided setup wizard.</p>
+          </div>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-graphite">Institution name</span>
+            <input type="text" placeholder="Sharda University" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-graphite">Institution type</span>
+            <select class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite">
+              <option>University</option>
+              <option>College</option>
+              <option>School</option>
+              <option>Corporate Office</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-graphite">Official email</span>
+            <input type="email" placeholder="transport@sharda.ac.in" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-graphite">Contact number</span>
+            <input type="tel" placeholder="+91 120 457 0000" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite tabular-nums">
+          </label>
+          <label class="sm:col-span-2 flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-graphite">Address</span>
+            <input type="text" placeholder="Knowledge Park III, Greater Noida, UP" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-graphite">Number of campuses</span>
+            <input type="number" value="3" min="1" class="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite tabular-nums">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-graphite">Institution logo</span>
+            <input type="file" class="px-3 py-1.5 rounded-md border border-border-grey text-body-sm text-sage-text bg-warm-ivory/40">
+          </label>
+          <div class="sm:col-span-2 pt-2">
+            <a href="../institution-setup/InstitutionSetupWizard.html" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-lg hover:bg-lime-tint">
+              <span>Submit Registration &amp; Continue</span>
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </form>
+
+        <!-- Tab 2: Invitation Acceptance -->
+        <form id="panel-invite" class="regpanel hidden flex-col gap-4">
+          <div>
+            <h2 class="font-headline text-headline-md text-graphite">Accept administrator invitation</h2>
+            <p class="font-body text-body-sm text-sage-text">You have been invited to join <span class="font-medium text-graphite">Sharda University</span> as <span class="font-medium text-graphite">Transport Administrator</span>.</p>
+          </div>
+          <div class="p-4 rounded-md bg-warm-ivory border border-border-grey flex items-center justify-between">
+            <div>
+              <span class="font-label text-label-md text-graphite block">vikram.mehta@sharda.ac.in</span>
+              <span class="font-body text-body-sm text-sage-text">Scope: All Campuses · Invited by Super Admin</span>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-success-surface text-success-text font-label text-label-sm">Verified</span>
+          </div>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-graphite">Create account password</span>
+            <input type="password" value="RouteSync#2026" class="px-3.5 py-2.5 rounded-md border border-border-grey text-body-md text-graphite">
+          </label>
+          <a href="../overview-dashboard/MainOverviewDashboard.html" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-lg hover:bg-lime-tint">
+            <span>Activate Account &amp; Enter Console</span>
+          </a>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.regtab');
+      const panels = document.querySelectorAll('.regpanel');
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          const target = t.getAttribute('data-regtab');
+          tabs.forEach(function (b) {
+            const active = b === t;
+            b.classList.toggle('bg-graphite', active);
+            b.classList.toggle('text-on-graphite', active);
+            b.classList.toggle('text-sage-text', !active);
+          });
+          panels.forEach(function (p) {
+            p.classList.toggle('hidden', p.id !== 'panel-' + target);
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

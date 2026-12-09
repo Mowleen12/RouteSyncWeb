@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@theme {
+  --color-graphite: #171A19;
+  --color-on-graphite: #FFFFFF;
+  --color-graphite-hover: #2E3130;
+  --color-electric-lime: #D4F36A;
+  --color-on-electric-lime: #171A19;
+  --color-lime-tint: #FAFFE4;
+  --color-warm-ivory: #F5F3EB;
+  --color-on-warm-ivory: #171A19;
+  --color-pure-white: #FFFFFF;
+  --color-on-pure-white: #171A19;
+  --color-muted-sage: #777F78;
+  --color-sage-text: #58605A;
+  --color-light-sage: #E7EAE2;
+  --color-on-light-sage: #171A19;
+  --color-coral: #E76B58;
+  --color-on-coral: #171A19;
+  --color-coral-surface: #FFEDEA;
+  --color-coral-text: #852317;
+  --color-border-grey: #E4E5DE;
+  --color-success-surface: #EBF3EA;
+  --color-success-text: #161D18;
+  --color-warning-surface: #FEF3C7;
+  --color-warning-text: #78350F;
+  --color-sidebar-muted: #A9ACAA;
+  --color-sidebar-hover: #2E3130;
+
+  --font-display: "Sora", sans-serif;
+  --font-headline: "Sora", sans-serif;
+  --font-stat: "Sora", sans-serif;
+  --font-title: "DM Sans", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+  --font-label: "DM Sans", sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+}
+
+@layer base {
+  .material-symbols-outlined {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1 !important;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.text-display-lg {
+  font-size: 40px;
+  line-height: 48px;
+  letter-spacing: -0.75px;
+  font-weight: 700;
+}
+
+.text-headline-lg {
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.5px;
+  font-weight: 600;
+}
+
+.text-headline-md {
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.25px;
+  font-weight: 600;
+}
+
+.text-headline-sm {
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.15px;
+  font-weight: 600;
+}
+
+.text-stat-lg {
+  font-size: 32px;
+  line-height: 38px;
+  letter-spacing: -0.5px;
+  font-weight: 700;
+}
+
+.text-title-md {
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: 0px;
+  font-weight: 600;
+}
+
+.text-body-lg {
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+
+.text-body-md {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+
+.text-body-sm {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+
+.text-label-lg {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0px;
+  font-weight: 600;
+}
+
+.text-label-md {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.2px;
+  font-weight: 600;
+}
+
+.text-label-sm {
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.4px;
+  font-weight: 600;
+}

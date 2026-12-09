@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System States &amp; Overlays — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased p-6 lg:p-10">
+  <div class="max-w-6xl mx-auto flex flex-col gap-8">
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-border-grey">
+      <div>
+        <span class="font-label text-label-md text-sage-text block mb-1">ROUTESYNC URBAN MOTION</span>
+        <h1 class="font-headline text-headline-lg text-graphite">System States, Empty Views &amp; Recovery Dialogs</h1>
+      </div>
+      <a href="../overview-dashboard/MainOverviewDashboard.html" class="px-4 py-2 rounded-md bg-graphite text-on-graphite font-label text-label-sm">Back to Overview</a>
+    </header>
+
+    <!-- Empty States & Loading Skeleton -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <article class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col items-start gap-3">
+        <span class="w-10 h-10 rounded-md bg-light-sage flex items-center justify-center text-graphite"><span class="material-symbols-outlined">directions_bus</span></span>
+        <h2 class="font-headline text-title-md text-graphite">No active vehicles</h2>
+        <p class="font-body text-body-sm text-sage-text">No vehicles are currently deployed on Greater Noida routes.</p>
+        <button type="button" class="px-3.5 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-sm">Deploy Scheduled Fleet</button>
+      </article>
+
+      <article class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col items-start gap-3">
+        <span class="w-10 h-10 rounded-md bg-coral-surface flex items-center justify-center text-coral-text"><span class="material-symbols-outlined">gps_off</span></span>
+        <h2 class="font-headline text-title-md text-graphite">GPS signal unavailable</h2>
+        <p class="font-body text-body-sm text-sage-text">Telemetry lost for DL 1P C 8821. Last verified ping was 18 minutes ago.</p>
+        <button type="button" class="px-3.5 py-2 rounded-md bg-pure-white border border-border-grey font-label text-label-sm text-graphite">Contact Driver</button>
+      </article>
+
+      <article class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-3">
+        <span class="font-label text-label-sm text-sage-text">LOADING SKELETON</span>
+        <div class="h-5 w-2/3 rounded bg-light-sage"></div>
+        <div class="h-4 w-full rounded bg-warm-ivory"></div>
+        <div class="h-4 w-4/5 rounded bg-warm-ivory"></div>
+      </article>
+    </section>
+
+    <!-- Critical System Errors & Access States -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <article class="bg-pure-white border border-coral/40 rounded-lg p-6 flex flex-col gap-3">
+        <div class="flex items-center gap-2 text-coral-text"><span class="material-symbols-outlined">lock</span><h2 class="font-headline text-title-md">Access denied (RBAC)</h2></div>
+        <p class="font-body text-body-sm text-sage-text">Operations Staff accounts cannot modify Institution Billing settings.</p>
+        <button type="button" class="px-3.5 py-2 rounded-md bg-pure-white border border-border-grey font-label text-label-sm text-graphite self-start">Return to Overview</button>
+      </article>
+
+      <article class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-3">
+        <div class="flex items-center gap-2 text-graphite"><span class="material-symbols-outlined">wifi_off</span><h2 class="font-headline text-title-md">Connection lost</h2></div>
+        <p class="font-body text-body-sm text-sage-text">Live fleet updates paused. Reconnecting to RouteSync telemetry server...</p>
+        <button type="button" class="px-3.5 py-2 rounded-md bg-graphite text-on-graphite font-label text-label-sm self-start">Retry Connection</button>
+      </article>
+
+      <article class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-3">
+        <div class="flex items-center gap-2 text-warning-text"><span class="material-symbols-outlined">timer_off</span><h2 class="font-headline text-title-md">Session expired</h2></div>
+        <p class="font-body text-body-sm text-sage-text">For security, your administrator session timed out after 30 minutes.</p>
+        <a href="../admin-login/AdminLogin.html" class="px-3.5 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-sm self-start">Sign In Again</a>
+      </article>
+    </section>
+
+    <!-- Confirmation Dialogs & Toasts -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <article class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+        <h2 class="font-headline text-title-md text-graphite">Delete Confirmation Dialog</h2>
+        <p class="font-body text-body-sm text-sage-text">Remove stop <span class="font-medium text-graphite">Botanical Garden</span> from Route R-01? 14 assigned passengers will require reassignment.</p>
+        <div class="flex items-center justify-end gap-3">
+          <button type="button" class="px-4 py-2 rounded-md border border-border-grey font-label text-label-sm text-graphite">Cancel</button>
+          <button type="button" class="px-4 py-2 rounded-md bg-coral text-on-coral font-label text-label-sm">Remove Stop</button>
+        </div>
+      </article>
+
+      <div class="flex flex-col gap-3">
+        <div class="p-4 rounded-md bg-success-surface text-success-text border border-border-grey flex items-center justify-between">
+          <div class="flex items-center gap-2"><span class="material-symbols-outlined">check_circle</span><span class="font-label text-label-md">Export successful · Sharda_Fleet_Report.csv</span></div>
+          <span class="font-label text-label-sm">Dismiss</span>
+        </div>
+        <div class="p-4 rounded-md bg-coral-surface text-coral-text border border-coral/30 flex items-center justify-between">
+          <div class="flex items-center gap-2"><span class="material-symbols-outlined">error</span><span class="font-label text-label-md">CSV import failed · Row 14 missing stop name</span></div>
+          <span class="font-label text-label-sm underline">Download Log</span>
+        </div>
+        <div class="p-4 rounded-md bg-warning-surface text-warning-text border border-border-grey flex items-center justify-between">
+          <div class="flex items-center gap-2"><span class="material-symbols-outlined">warning</span><span class="font-label text-label-md">Unsaved changes on Route R-01</span></div>
+          <span class="font-label text-label-sm underline">Save Now</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+
+</body></html>

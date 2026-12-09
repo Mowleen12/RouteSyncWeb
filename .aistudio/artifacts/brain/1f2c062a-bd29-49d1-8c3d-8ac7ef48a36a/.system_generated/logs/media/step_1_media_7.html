@@ -1,0 +1,236 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passenger Directory &amp; Assignment — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside class="hidden lg:flex w-64 shrink-0 bg-graphite text-on-graphite min-h-[1024px] flex-col justify-between border-r border-sidebar-hover" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="h-16 px-4 flex items-center gap-3 border-b border-sidebar-hover">
+          <div class="w-9 h-9 rounded-md bg-electric-lime flex items-center justify-center text-on-electric-lime shrink-0"><span class="material-symbols-outlined text-xl">alt_route</span></div>
+          <div><span class="font-headline text-title-md text-on-graphite block leading-tight">RouteSync</span><span class="font-label text-label-sm text-sidebar-muted block">Sharda University</span></div>
+        </div>
+        <nav aria-label="Main navigation" class="p-3 flex flex-col gap-1">
+          <a href="../overview-dashboard/MainOverviewDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">dashboard</span><span>Overview</span></a>
+          <a href="../live-fleet/LiveFleetDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">my_location</span><span>Live Fleet</span></a>
+          <a href="../vehicle-directory/VehicleDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">directions_bus</span><span>Vehicles</span></a>
+          <a href="../driver-directory/DriverDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">badge</span><span>Drivers</span></a>
+          <a href="../route-directory/RouteDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">route</span><span>Routes &amp; Stops</span></a>
+          <a href="#passengers" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-md bg-electric-lime text-on-electric-lime font-label text-label-md"><span class="material-symbols-outlined text-xl">group</span><span>Passengers</span></a>
+          <a href="../schedule-dashboard/ScheduleDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">calendar_month</span><span>Schedules</span></a>
+          <a href="../trip-management/TripManagement.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">commute</span><span>Trips</span></a>
+          <a href="../attendance-management/AttendanceManagement.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">fact_check</span><span>Attendance</span></a>
+          <a href="../notifications-centre/NotificationsCentre.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">notifications</span><span>Notifications</span></a>
+          <a href="../complaints-incidents/ComplaintsIncidents.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">report_problem</span><span>Complaints</span></a>
+          <a href="../reports-analytics/ReportsAnalytics.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">bar_chart</span><span>Reports</span></a>
+          <a href="../institution-settings/InstitutionSettings.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md"><span class="material-symbols-outlined text-xl">settings</span><span>Institution Settings</span></a>
+        </nav>
+      </div>
+      <div class="p-3 border-t border-sidebar-hover flex items-center gap-3">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAbYXV1vn7u0hhckzWkeruePL8KVt-gyKQcscSrYFHSAb0Esc47TLuf9UQ1gF5u2fosIkXC2mQ3OlICktYnSPnKzDqoQiv3QTPoiUvh-ewriNBgAv3cSXPeDqwE_AZhmDw2NW-925L5MvM-eeeiXM2eOl2PjdVps7fz8Zp797vYqiKEBOg_HZf2t8W60j74J34SEbY9niT8su_lQtSwWI1-iKQTJ1Gll0Yt5sQ2vYDwaEZu3X8G" alt="Vikram Mehta" class="w-9 h-9 rounded-full object-cover">
+        <div><span class="font-label text-label-md text-on-graphite block">Vikram Mehta</span><span class="font-label text-label-sm text-sidebar-muted block">Transport Admin</span></div>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-pure-white border-b border-border-grey px-6 flex items-center justify-between gap-4">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sage-text">
+          <span class="font-label text-label-md">Sharda University</span>
+          <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+          <span class="font-label text-label-md text-graphite">Passengers</span>
+        </nav>
+        <div class="flex items-center gap-2.5">
+          <button id="open-csv-modal" type="button" class="px-3.5 py-2 rounded-md bg-pure-white border border-border-grey font-label text-label-sm text-graphite hover:bg-light-sage">Bulk Import CSV</button>
+          <button id="open-pass-assign" type="button" class="px-3.5 py-2 rounded-md bg-graphite text-on-graphite font-label text-label-sm hover:bg-graphite-hover">Assign Route</button>
+          <button type="button" class="px-4 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-sm">Add Passenger</button>
+        </div>
+      </header>
+
+      <main class="p-6 lg:p-8 flex flex-col gap-6">
+        <section>
+          <h1 class="font-headline text-headline-lg text-graphite">Passenger Directory</h1>
+          <p class="font-body text-body-md text-sage-text">2,140 registered students, faculty, and staff across 18 active routes.</p>
+        </section>
+
+        <section class="bg-pure-white border border-border-grey rounded-lg overflow-hidden">
+          <div class="p-4 border-b border-border-grey flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="relative w-64">
+                <span class="material-symbols-outlined text-sage-text text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                <input type="search" placeholder="Search name or institution ID..." class="w-full pl-9 pr-3 py-2 rounded-md border border-border-grey bg-warm-ivory/60 font-body text-body-sm text-graphite">
+              </div>
+              <select aria-label="Filter by role" class="px-3 py-2 rounded-md border border-border-grey font-label text-label-sm text-graphite">
+                <option>All Roles</option>
+                <option>Student</option>
+                <option>Faculty</option>
+                <option>Employee</option>
+              </select>
+            </div>
+            <span class="font-label text-label-sm text-sage-text tabular-nums">1 selected for bulk assignment</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-light-sage/60 border-b border-border-grey">
+                <tr>
+                  <th class="w-10 px-4 py-3"><input type="checkbox" aria-label="Select all passengers" class="rounded border-border-grey text-graphite"></th>
+                  <th class="px-4 py-3 font-label text-label-md text-sage-text">Name</th>
+                  <th class="px-4 py-3 font-label text-label-md text-sage-text">Institution ID</th>
+                  <th class="px-4 py-3 font-label text-label-md text-sage-text">Role &amp; Dept</th>
+                  <th class="px-4 py-3 font-label text-label-md text-sage-text">Assigned Route</th>
+                  <th class="px-4 py-3 font-label text-label-md text-sage-text">Pickup Stop</th>
+                  <th class="px-4 py-3 font-label text-label-md text-sage-text">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border-grey text-body-sm">
+                <tr class="bg-lime-tint/40">
+                  <td class="px-4 py-3.5"><input type="checkbox" checked aria-label="Select Aarav Sharma" class="rounded border-border-grey text-graphite"></td>
+                  <td class="px-4 py-3.5 font-headline text-title-md text-graphite"><a href="../passenger-details/PassengerDetails.html" class="hover:underline">Aarav Sharma</a></td>
+                  <td class="px-4 py-3.5 tabular-nums">SU-2024-8841</td>
+                  <td class="px-4 py-3.5">Student · B.Tech CSE</td>
+                  <td class="px-4 py-3.5 text-sage-text">Sector 18 – University Campus</td>
+                  <td class="px-4 py-3.5">Botanical Garden</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-surface text-success-text font-label text-label-sm">Active</span></td>
+                </tr>
+                <tr class="hover:bg-warm-ivory/60">
+                  <td class="px-4 py-3.5"><input type="checkbox" aria-label="Select Dr. Priya Nair" class="rounded border-border-grey text-graphite"></td>
+                  <td class="px-4 py-3.5 font-headline text-title-md text-graphite">Dr. Priya Nair</td>
+                  <td class="px-4 py-3.5 tabular-nums">SU-FAC-219</td>
+                  <td class="px-4 py-3.5">Faculty · School of Law</td>
+                  <td class="px-4 py-3.5 text-sage-text">Noida City Centre – Campus</td>
+                  <td class="px-4 py-3.5">Sector 37 Crossing</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-surface text-success-text font-label text-label-sm">Active</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Bulk CSV Import Modal -->
+  <div id="csv-modal" class="hidden fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center" role="dialog" aria-modal="true">
+    <div class="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-headline text-headline-md text-graphite">Bulk Import Passengers (CSV)</h2>
+        <button id="close-csv-modal" type="button" class="text-sage-text hover:text-graphite"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <div class="p-6 rounded-md border border-dashed border-graphite/40 bg-warm-ivory text-center flex flex-col items-center gap-2">
+        <span class="material-symbols-outlined text-3xl text-graphite">upload_file</span>
+        <span class="font-label text-label-md text-graphite">Drop Sharda University CSV roster here</span>
+        <span class="font-body text-body-sm text-sage-text">Columns: Name, Institution ID, Role, Route, Stop</span>
+      </div>
+      <button id="confirm-csv-btn" type="button" class="w-full py-2.5 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md">Validate &amp; Import</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const m = document.getElementById('csv-modal');
+      document.getElementById('open-csv-modal').addEventListener('click', function () { m.classList.remove('hidden'); });
+      document.getElementById('close-csv-modal').addEventListener('click', function () { m.classList.add('hidden'); });
+      document.getElementById('confirm-csv-btn').addEventListener('click', function () { m.classList.add('hidden'); });
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,356 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vehicle Details &amp; Maintenance — RouteSync</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'graphite': '#171A19',
+        'on-graphite': '#FFFFFF',
+        'graphite-hover': '#2E3130',
+        'electric-lime': '#D4F36A',
+        'on-electric-lime': '#171A19',
+        'lime-tint': '#FAFFE4',
+        'warm-ivory': '#F5F3EB',
+        'on-warm-ivory': '#171A19',
+        'pure-white': '#FFFFFF',
+        'on-pure-white': '#171A19',
+        'muted-sage': '#777F78',
+        'sage-text': '#58605A',
+        'light-sage': '#E7EAE2',
+        'on-light-sage': '#171A19',
+        'coral': '#E76B58',
+        'on-coral': '#171A19',
+        'coral-surface': '#FFEDEA',
+        'coral-text': '#852317',
+        'border-grey': '#E4E5DE',
+        'success-surface': '#EBF3EA',
+        'success-text': '#161D18',
+        'warning-surface': '#FEF3C7',
+        'warning-text': '#78350F',
+        'sidebar-muted': '#A9ACAA',
+        'sidebar-hover': '#2E3130',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'headline': ['"Sora"', 'sans-serif'],
+        'stat': ['"Sora"', 'sans-serif'],
+        'title': ['"DM Sans"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'stat-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '220ms',
+        'panel-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+        'panel-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'panel-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Sora:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-warm-ivory text-graphite font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Graphite Sidebar -->
+    <aside id="app-sidebar" class="hidden lg:flex w-64 shrink-0 bg-graphite text-on-graphite min-h-[1024px] flex-col justify-between border-r border-sidebar-hover" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="h-16 px-4 flex items-center justify-between border-b border-sidebar-hover">
+          <a href="../overview-dashboard/MainOverviewDashboard.html" class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-md bg-electric-lime flex items-center justify-center text-on-electric-lime shrink-0">
+              <span class="material-symbols-outlined text-xl" aria-hidden="true">alt_route</span>
+            </div>
+            <div>
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-on-graphite block leading-tight">RouteSync</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted block">Sharda University</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Main navigation" class="p-3 flex flex-col gap-1">
+          <a href="../overview-dashboard/MainOverviewDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">dashboard</span>
+            <span>Overview</span>
+          </a>
+          <a href="../live-fleet/LiveFleetDashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">my_location</span>
+            <span>Live Fleet</span>
+          </a>
+          <a href="../vehicle-directory/VehicleDirectory.html" aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-md bg-electric-lime text-on-electric-lime font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">directions_bus</span>
+            <span>Vehicles</span>
+          </a>
+          <a href="../driver-directory/DriverDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">badge</span>
+            <span>Drivers</span>
+          </a>
+          <a href="../route-directory/RouteDirectory.html" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">route</span>
+            <span>Routes &amp; Stops</span>
+          </a>
+          <a href="#passengers" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">group</span>
+            <span>Passengers</span>
+          </a>
+          <a href="#schedules" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">calendar_month</span>
+            <span>Schedules</span>
+          </a>
+          <a href="#trips" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">commute</span>
+            <span>Trips</span>
+          </a>
+          <a href="#attendance" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">fact_check</span>
+            <span>Attendance</span>
+          </a>
+          <a href="#notifications" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">notifications</span>
+            <span>Notifications</span>
+          </a>
+          <a href="#complaints" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">report_problem</span>
+              <span>Complaints</span>
+            </span>
+            <span class="px-1.5 py-0.5 rounded-full bg-coral text-on-coral font-label text-label-sm tabular-nums">3</span>
+          </a>
+          <a href="#reports" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">bar_chart</span>
+            <span>Reports</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sidebar-muted hover:bg-sidebar-hover hover:text-on-graphite font-label text-label-md">
+            <span class="material-symbols-outlined text-xl shrink-0" aria-hidden="true">settings</span>
+            <span>Institution Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-sidebar-hover">
+        <div class="flex items-center gap-3 p-2 rounded-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAbYXV1vn7u0hhckzWkeruePL8KVt-gyKQcscSrYFHSAb0Esc47TLuf9UQ1gF5u2fosIkXC2mQ3OlICktYnSPnKzDqoQiv3QTPoiUvh-ewriNBgAv3cSXPeDqwE_AZhmDw2NW-925L5MvM-eeeiXM2eOl2PjdVps7fz8Zp797vYqiKEBOg_HZf2t8W60j74J34SEbY9niT8su_lQtSwWI1-iKQTJ1Gll0Yt5sQ2vYDwaEZu3X8G" alt="Vikram Mehta" class="w-9 h-9 rounded-full object-cover shrink-0">
+          <div class="min-w-0">
+            <span class="font-label text-label-md text-on-graphite block">Vikram Mehta</span>
+            <span class="font-label text-label-sm text-sidebar-muted block">Transport Admin</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Contextual Detail Header -->
+      <header class="h-16 bg-pure-white border-b border-border-grey px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <div class="flex items-center gap-3">
+          <a href="../vehicle-directory/VehicleDirectory.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border-grey bg-warm-ivory font-label text-label-sm text-graphite hover:bg-light-sage">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+            <span>Vehicle Directory</span>
+          </a>
+          <span class="font-label text-label-md text-graphite tabular-nums">DL 3C AB 1234</span>
+        </div>
+        <button type="button" class="px-4 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md hover:bg-lime-tint">Add Maintenance Record</button>
+      </header>
+
+      <main class="p-6 lg:p-8 flex flex-col gap-6">
+        <!-- Vehicle Summary Banner -->
+        <section class="bg-pure-white border border-border-grey rounded-lg p-6 flex flex-wrap items-center justify-between gap-6">
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-lg bg-graphite text-electric-lime flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-3xl" aria-hidden="true">directions_bus</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-3">
+                <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-graphite tabular-nums">DL 3C AB 1234</h1>
+                <span class="px-2.5 py-1 rounded-full bg-success-surface text-success-text font-label text-label-sm">On Route</span>
+              </div>
+              <p class="font-body text-body-md text-sage-text">Tata Starbus Ultra · 42 Seats · CNG · GPS ID: RS-GPS-982104</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-6">
+            <div>
+              <span class="font-label text-label-sm text-sage-text block">Assigned Driver</span>
+              <span class="font-headline text-title-md text-graphite">Rajesh Kumar</span>
+            </div>
+            <div>
+              <span class="font-label text-label-sm text-sage-text block">Assigned Route</span>
+              <span class="font-headline text-title-md text-graphite">Sector 18 – Campus</span>
+            </div>
+            <div>
+              <span class="font-label text-label-sm text-sage-text block">Next Service Due</span>
+              <span class="font-headline text-title-md text-warning-text tabular-nums">08 Dec 2026</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section Tabs -->
+        <div class="flex items-center gap-2 border-b border-border-grey pb-3" role="tablist">
+          <button type="button" data-vtab="overview" class="vtab px-4 py-2 rounded-md bg-graphite text-on-graphite font-label text-label-md">Overview &amp; Trip History</button>
+          <button type="button" data-vtab="maintenance" class="vtab px-4 py-2 rounded-md bg-pure-white border border-border-grey text-graphite font-label text-label-md hover:bg-light-sage">Maintenance &amp; Service</button>
+          <button type="button" data-vtab="documents" class="vtab px-4 py-2 rounded-md bg-pure-white border border-border-grey text-graphite font-label text-label-md hover:bg-light-sage">Vehicle Documents</button>
+        </div>
+
+        <!-- Tab 1: Overview & Trip History -->
+        <section id="vpanel-overview" class="vpanel grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-12 bg-pure-white border border-border-grey rounded-lg overflow-hidden">
+            <header class="p-5 border-b border-border-grey flex items-center justify-between">
+              <h2 class="font-headline text-headline-sm text-graphite">Recent Trip History</h2>
+              <span class="font-label text-label-sm text-sage-text tabular-nums">Last 7 days · 14 trips</span>
+            </header>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-light-sage/60 border-b border-border-grey">
+                  <tr>
+                    <th class="px-4 py-3 font-label text-label-md text-sage-text">Trip ID</th>
+                    <th class="px-4 py-3 font-label text-label-md text-sage-text">Date &amp; Shift</th>
+                    <th class="px-4 py-3 font-label text-label-md text-sage-text">Driver</th>
+                    <th class="px-4 py-3 font-label text-label-md text-sage-text">Distance</th>
+                    <th class="px-4 py-3 font-label text-label-md text-sage-text">Boarded</th>
+                    <th class="px-4 py-3 font-label text-label-md text-sage-text">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border-grey">
+                  <tr>
+                    <td class="px-4 py-3 font-label text-label-md text-graphite tabular-nums">TRP-2026-841</td>
+                    <td class="px-4 py-3 font-body text-body-sm text-graphite tabular-nums">05 Dec 2026 · 07:45 AM</td>
+                    <td class="px-4 py-3 font-body text-body-sm text-graphite">Rajesh Kumar</td>
+                    <td class="px-4 py-3 font-body text-body-sm text-graphite tabular-nums">24.8 km</td>
+                    <td class="px-4 py-3 font-body text-body-sm text-graphite tabular-nums">38 / 42</td>
+                    <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-surface text-success-text font-label text-label-sm">On Route</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-4 py-3 font-label text-label-md text-graphite tabular-nums">TRP-2026-819</td>
+                    <td class="px-4 py-3 font-body text-body-sm text-graphite tabular-nums">04 Dec 2026 · 04:15 PM</td>
+                    <td class="px-4 py-3 font-body text-body-sm text-graphite">Rajesh Kumar</td>
+                    <td class="px-4 py-3 font-body text-body-sm text-graphite tabular-nums">24.8 km</td>
+                    <td class="px-4 py-3 font-body text-body-sm text-graphite tabular-nums">36 / 42</td>
+                    <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-light-sage text-graphite font-label text-label-sm">Completed</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Maintenance -->
+        <section id="vpanel-maintenance" class="vpanel hidden bg-pure-white border border-border-grey rounded-lg p-6 flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-graphite">Maintenance Schedule &amp; Service History</h2>
+            <span class="px-3 py-1 rounded-full bg-warning-surface text-warning-text font-label text-label-sm">Brake inspection due 08 Dec</span>
+          </div>
+          <div class="divide-y divide-border-grey">
+            <div class="py-3.5 flex items-center justify-between gap-4">
+              <div>
+                <span class="font-headline text-title-md text-graphite block">Quarterly CNG &amp; Brake Service</span>
+                <span class="font-body text-body-sm text-sage-text">Scheduled · Sharda Fleet Workshop Bay 1</span>
+              </div>
+              <span class="font-label text-label-md text-warning-text tabular-nums">08 Dec 2026</span>
+            </div>
+            <div class="py-3.5 flex items-center justify-between gap-4">
+              <div>
+                <span class="font-headline text-title-md text-graphite block">Routine Oil &amp; Filter Replacement</span>
+                <span class="font-body text-body-sm text-sage-text">Completed · Odometer 64,210 km</span>
+              </div>
+              <span class="font-label text-label-md text-sage-text tabular-nums">12 Oct 2026</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Documents -->
+        <section id="vpanel-documents" class="vpanel hidden grid grid-cols-1 md:grid-cols-3 gap-4">
+          <article class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col gap-2">
+            <span class="font-label text-label-sm text-sage-text">INSURANCE POLICY</span>
+            <span class="font-headline text-title-md text-graphite">Valid until 15 Aug 2027</span>
+            <span class="font-body text-body-sm text-sage-text">Policy #ICICI-FLT-90124</span>
+          </article>
+          <article class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col gap-2">
+            <span class="font-label text-label-sm text-sage-text">FITNESS CERTIFICATE</span>
+            <span class="font-headline text-title-md text-graphite">Valid until 20 Mar 2027</span>
+            <span class="font-body text-body-sm text-sage-text">RTO Greater Noida Verified</span>
+          </article>
+          <article class="bg-pure-white border border-border-grey rounded-lg p-5 flex flex-col gap-2">
+            <span class="font-label text-label-sm text-sage-text">PUC &amp; ROUTE PERMIT</span>
+            <span class="font-headline text-title-md text-graphite">Valid until 11 Jan 2027</span>
+            <span class="font-body text-body-sm text-sage-text">NCR Institutional Permit</span>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.vtab');
+      const panels = document.querySelectorAll('.vpanel');
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          const target = t.getAttribute('data-vtab');
+          tabs.forEach(function (b) {
+            const active = b === t;
+            b.classList.toggle('bg-graphite', active);
+            b.classList.toggle('text-on-graphite', active);
+            b.classList.toggle('bg-pure-white', !active);
+            b.classList.toggle('border', !active);
+            b.classList.toggle('border-border-grey', !active);
+          });
+          panels.forEach(function (p) {
+            const match = p.id === 'vpanel-' + target;
+            p.classList.toggle('hidden', !match);
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
