@@ -206,6 +206,8 @@ create table if not exists public.routesync_records (
 );
 
 alter table public.routesync_records enable row level security;
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.routesync_records to service_role;
 
 -- Enable Realtime on operational tables for live dashboard analytics
 do $$
