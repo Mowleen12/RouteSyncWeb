@@ -185,7 +185,11 @@ export async function createApp(): Promise<Express> {
 
   // Health
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, supabase: getSupabaseStatus() });
+    res.json({
+      ok: true,
+      supabase: getSupabaseStatus(),
+      olaMaps: getOlaMapsStatus(),
+    });
   });
 
   // Auth Bootstrap Status
