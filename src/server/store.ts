@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import type {
   ActivityLog,
@@ -1052,6 +1053,32 @@ type PersistedCollection = keyof typeof persistedCollections;
 
 const persistedRecordIds = new Map<string, Set<string>>();
 const persistedRecordPayloads = new Map<string, string>();
+const storeLockContext = new AsyncLocalStorage<{ locked: boolean }>();
+let storeLockQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Serializes Supabase sync/write transactions within this process while
+ * allowing nested calls on the same async request chain to re-enter safely.
+ */
+export async function runWithStoreLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (storeLockContext.getStore()?.locked) {
+    return fn();
+  }
+
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const previous = storeLockQueue;
+  storeLockQueue = current;
+
+  await previous;
+  try {
+    return await storeLockContext.run({ locked: true }, fn);
+  } finally {
+    release();
+  }
+}
 
 function persistedRecordKey(recordType: string, recordId: string): string {
   return `${recordType}\0${recordId}`;
@@ -1143,10 +1170,37 @@ function getPersistentRows(): Array<{
     }
   }
 
+  for (const [email, cred] of store.adminCredentials.entries()) {
+    rows.push({
+      record_type: 'adminCredentials',
+      record_id: email,
+      payload: cred,
+      updated_at: updatedAt,
+    });
+  }
+
+  const now = Date.now();
+  for (const [email, otp] of store.resetOtps.entries()) {
+    if (otp.expiresAt > now) {
+      rows.push({
+        record_type: 'resetOtps',
+        record_id: email,
+        payload: otp,
+        updated_at: updatedAt,
+      });
+    }
+  }
+
   return rows;
 }
 
 export async function persistStoreToSupabase(): Promise<void> {
+  return runWithStoreLock(async () => {
+    await persistStoreToSupabaseInternal();
+  });
+}
+
+async function persistStoreToSupabaseInternal(): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (!supabase) return;
 
@@ -1195,6 +1249,12 @@ export async function persistStoreToSupabase(): Promise<void> {
 }
 
 export async function syncFromSupabaseIfConfigured(): Promise<void> {
+  return runWithStoreLock(async () => {
+    await syncFromSupabaseIfConfiguredInternal();
+  });
+}
+
+async function syncFromSupabaseIfConfiguredInternal(): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (!supabase) {
     workspaceTableReady = false;
@@ -1215,6 +1275,9 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
         (row) => String((row as Record<string, unknown>).record_type || '') === 'meta'
       );
       const collectionRows = new Map<PersistedCollection, unknown[]>();
+      const restoredCredentials = new Map<string, AdminCredentialRecord>();
+      const restoredOtps = new Map<string, { code: string; expiresAt: number }>();
+      const now = Date.now();
       for (const row of persistedRows as Array<Record<string, unknown>>) {
         const recordType = String(row.record_type || '');
         const recordId = String(row.record_id || '');
@@ -1230,6 +1293,13 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
 
         if (recordType === 'institution' && row.payload && typeof row.payload === 'object') {
           store.institution = row.payload as InstitutionConfig;
+        } else if (recordType === 'adminCredentials' && row.payload && typeof row.payload === 'object') {
+          restoredCredentials.set(recordId, row.payload as AdminCredentialRecord);
+        } else if (recordType === 'resetOtps' && row.payload && typeof row.payload === 'object') {
+          const otp = row.payload as { code?: unknown; expiresAt?: unknown };
+          if (typeof otp.code === 'string' && typeof otp.expiresAt === 'number' && otp.expiresAt > now) {
+            restoredOtps.set(recordId, { code: otp.code, expiresAt: otp.expiresAt });
+          }
         } else if (isPersistedCollection(recordType) && row.payload) {
           const items = collectionRows.get(recordType) || [];
           items.push(row.payload);
@@ -1241,6 +1311,8 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
         for (const collection of Object.keys(persistedCollections) as PersistedCollection[]) {
           restorePersistedCollection(collection, collectionRows.get(collection) || []);
         }
+        store.adminCredentials = restoredCredentials;
+        store.resetOtps = restoredOtps;
       }
     } else if (persistedError) {
       workspaceTableReady = false;
@@ -1337,8 +1409,15 @@ export async function syncFromSupabaseIfConfigured(): Promise<void> {
           lastActiveAt: String(row.last_active_at || 'Just now'),
           createdAt: String(row.created_at || '').slice(0, 10) || '2026-12-05',
         };
-        if (idx >= 0) store.users[idx] = item;
-        else store.users.push(item);
+        if (idx >= 0) {
+          store.users[idx] = {
+            ...store.users[idx],
+            ...item,
+            supabaseAuthId: item.supabaseAuthId || store.users[idx].supabaseAuthId,
+          };
+        } else {
+          store.users.push(item);
+        }
       }
     }
   } catch (err) {

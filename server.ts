@@ -15,6 +15,7 @@ import {
   hashPassword,
   isWorkspaceStorageReady,
   persistStoreToSupabase,
+  runWithStoreLock,
   startTelemetryLoop,
   store,
   subscribeRealtime,
@@ -151,36 +152,50 @@ export async function createApp(): Promise<Express> {
       return next();
     }
 
-    const prepareResponse = () => {
-      const sendJson = res.json.bind(res);
-      res.json = ((body: unknown) => {
-        if (res.statusCode >= 400 || !getSupabaseConfig().configured) {
-          return sendJson(body);
-        }
+    void runWithStoreLock(async () => {
+      if (getSupabaseConfig().configured) {
+        await syncFromSupabaseIfConfigured();
+      }
 
-        void persistStoreToSupabase().then(
-          () => sendJson(body),
-          (error: unknown) => {
-            console.error('Supabase workspace persistence error:', error);
-            if (!res.headersSent) {
-              res.status(500);
-              sendJson({ error: 'Could not persist the workspace change to Supabase.' });
-            }
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        const settle = () => {
+          if (!settled) {
+            settled = true;
+            resolve();
           }
-        );
-        return res;
-      }) as Response['json'];
+        };
 
-      next();
-    };
+        res.once('finish', settle);
+        res.once('close', settle);
 
-    if (!getSupabaseConfig().configured) return prepareResponse();
-    void syncFromSupabaseIfConfigured()
-      .then(prepareResponse)
-      .catch((error: unknown) => {
-        console.error('Supabase workspace pre-write sync error:', error);
-        res.status(503).json({ error: 'Could not load the current workspace from Supabase.' });
+        const sendJson = res.json.bind(res);
+        res.json = ((body: unknown) => {
+          if (res.statusCode >= 400 || !getSupabaseConfig().configured) {
+            return sendJson(body);
+          }
+
+          void persistStoreToSupabase().then(
+            () => sendJson(body),
+            (error: unknown) => {
+              console.error('Supabase workspace persistence error:', error);
+              if (!res.headersSent) {
+                res.status(500);
+                sendJson({ error: 'Could not persist the workspace change to Supabase.' });
+              }
+            }
+          );
+          return res;
+        }) as Response['json'];
+
+        next();
       });
+    }).catch((error: unknown) => {
+      console.error('Supabase workspace pre-write sync error:', error);
+      if (!res.headersSent) {
+        res.status(503).json({ error: 'Could not load the current workspace from Supabase.' });
+      }
+    });
   });
 
   // Health
@@ -193,8 +208,11 @@ export async function createApp(): Promise<Express> {
   });
 
   // Auth Bootstrap Status
-  app.get('/api/auth/bootstrap-status', (_req, res) => {
+  app.get('/api/auth/bootstrap-status', async (_req, res) => {
     const cfg = getSupabaseConfig();
+    if (cfg.configured) {
+      await syncFromSupabaseIfConfigured();
+    }
     res.json({
       needsSetup: isSetupNeeded(),
       passcodeConfigured: Boolean((process.env.ADMIN_PASSCODE || '').trim()),
@@ -221,17 +239,22 @@ export async function createApp(): Promise<Express> {
     let supabaseAuthId: string | undefined;
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const { data: created, error } = await supabase.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: { name, role: 'super_admin' },
-      });
-      if (error || !created.user) {
-        console.error('Supabase admin bootstrap error:', error);
-        return res.status(409).json({ error: 'Could not create the initial Supabase administrator.' });
+      try {
+        const { data: created, error } = await supabase.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { name, role: 'super_admin' },
+        });
+        if (error || !created.user) {
+          console.error('Supabase admin bootstrap error:', error);
+          return res.status(409).json({ error: 'Could not create the initial Supabase administrator.' });
+        }
+        supabaseAuthId = created.user.id;
+      } catch (err: any) {
+        console.error('Supabase admin bootstrap exception:', err);
+        return res.status(500).json({ error: err?.message || 'Could not create the initial Supabase administrator.' });
       }
-      supabaseAuthId = created.user.id;
     }
 
     const { hash, salt } = hashPassword(password);
@@ -269,6 +292,25 @@ export async function createApp(): Promise<Express> {
     if (!existing) store.users.unshift(user);
     else Object.assign(existing, user);
 
+    if (supabase && store.supabaseTablesReady) {
+      try {
+        await supabase.from('app_users').upsert({
+          id: user.id,
+          supabase_auth_id: user.supabaseAuthId || null,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+          campus_scope: user.campusScope,
+          phone: user.phone,
+          external_id: user.externalId,
+          last_active_at: user.lastActiveAt,
+        });
+      } catch (err) {
+        console.error('Supabase app_users upsert warning:', err);
+      }
+    }
+
     addAudit(name, 'Claimed initial Super Admin access', store.institution.name, 'Workspace Setup');
     const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role });
     res.json({ token, user });
@@ -290,60 +332,70 @@ export async function createApp(): Promise<Express> {
       if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
         const matched =
           store.users.find((u) => u.email.toLowerCase() === email) || store.users[0];
-        matched.lastActiveAt = 'Online now';
-        const token = signToken({
-          userId: matched.id,
-          email: matched.email,
-          name: matched.name,
-          role: matched.role,
-        });
-        addAudit(matched.name, 'Signed in via admin passcode', store.institution.name);
-        return res.json({ token, user: matched });
+        if (matched) {
+          matched.lastActiveAt = 'Online now';
+          const token = signToken({
+            userId: matched.id,
+            email: matched.email,
+            name: matched.name,
+            role: matched.role,
+          });
+          addAudit(matched.name, 'Signed in via admin passcode', store.institution.name);
+          return res.json({ token, user: matched });
+        }
       }
     }
 
     // 2. Check Supabase Auth if configured with ANON key
     const sbAnon = getSupabaseAnon();
     if (sbAnon) {
-      const { data, error } = await sbAnon.auth.signInWithPassword({ email, password });
-      if (!error && data.user) {
-        let appUser = store.users.find((u) => u.email.toLowerCase() === email);
-        const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
-        if (!appUser) {
-          appUser = {
-            id: `sb-${data.user.id.slice(0, 8)}`,
-            supabaseAuthId: data.user.id,
-            name: typeof meta.name === 'string' ? meta.name : email.split('@')[0],
-            email,
-            role: (typeof meta.role === 'string' ? meta.role : 'transport_admin') as UserRole,
-            status: 'Active',
-            campusScope: 'All Campuses',
-            phone: data.user.phone || '',
-            externalId: `SB-${data.user.id.slice(0, 6).toUpperCase()}`,
-            lastActiveAt: 'Online now',
-            createdAt: data.user.created_at.slice(0, 10),
-          };
-          store.users.unshift(appUser);
+      try {
+        const { data, error } = await sbAnon.auth.signInWithPassword({ email, password });
+        if (!error && data.user) {
+          let appUser = store.users.find((u) => u.email.toLowerCase() === email);
+          const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
+          if (!appUser) {
+            appUser = {
+              id: `sb-${data.user.id.slice(0, 8)}`,
+              supabaseAuthId: data.user.id,
+              name: typeof meta.name === 'string' ? meta.name : email.split('@')[0],
+              email,
+              role: (typeof meta.role === 'string' ? meta.role : 'transport_admin') as UserRole,
+              status: 'Active',
+              campusScope: 'All Campuses',
+              phone: data.user.phone || '',
+              externalId: `SB-${data.user.id.slice(0, 6).toUpperCase()}`,
+              lastActiveAt: 'Online now',
+              createdAt: data.user.created_at.slice(0, 10),
+            };
+            store.users.unshift(appUser);
+          } else if (!appUser.supabaseAuthId) {
+            appUser.supabaseAuthId = data.user.id;
+          }
+          if (appUser.status === 'Suspended') {
+            return res.status(403).json({ error: 'This account has been suspended by an administrator.' });
+          }
+          appUser.lastActiveAt = 'Online now';
+          const token = signToken({
+            userId: appUser.id,
+            email: appUser.email,
+            name: appUser.name,
+            role: appUser.role,
+          });
+          addAudit(appUser.name, 'Signed in via Supabase Auth', store.institution.name);
+          return res.json({ token, user: appUser });
         }
-        if (appUser.status === 'Suspended') {
-          return res.status(403).json({ error: 'This account has been suspended by an administrator.' });
-        }
-        appUser.lastActiveAt = 'Online now';
-        const token = signToken({
-          userId: appUser.id,
-          email: appUser.email,
-          name: appUser.name,
-          role: appUser.role,
-        });
-        addAudit(appUser.name, 'Signed in via Supabase Auth', store.institution.name);
-        return res.json({ token, user: appUser });
+      } catch (err) {
+        console.error('Supabase Auth sign-in error:', err);
       }
     }
 
-    // 3. Check claimed server scrypt credential
+    // 3. Check claimed server scrypt credential (when Supabase Auth is not active for this account)
     const cred = store.adminCredentials.get(email);
-    if (cred && verifyPasswordHash(password, cred.salt, cred.passwordHash)) {
-      const appUser = store.users.find((u) => u.email.toLowerCase() === email);
+    const existingUser = store.users.find((u) => u.email.toLowerCase() === email);
+    const supabaseAuthActive = Boolean(sbAnon && existingUser?.supabaseAuthId);
+    if (!supabaseAuthActive && cred && verifyPasswordHash(password, cred.salt, cred.passwordHash)) {
+      const appUser = existingUser;
       if (appUser?.status === 'Suspended') {
         return res.status(403).json({ error: 'This account has been suspended.' });
       }
@@ -387,17 +439,42 @@ export async function createApp(): Promise<Express> {
       return res.status(400).json({ error: 'Password must be at least 8 characters.' });
     }
 
+    const supabase = getSupabaseAdmin();
+
     if (mode === 'invite') {
       const email = cleanStr(req.body?.email || 'vikram.mehta@sharda.ac.in', 120).toLowerCase();
+      let user = store.users.find((u) => u.email.toLowerCase() === email);
+      if (supabase) {
+        try {
+          if (user?.supabaseAuthId && user.status === 'Invited') {
+            await supabase.auth.admin.updateUserById(user.supabaseAuthId, {
+              password,
+              email_confirm: true,
+            });
+          } else if (!user?.supabaseAuthId) {
+            const { data: created, error } = await supabase.auth.admin.createUser({
+              email,
+              password,
+              email_confirm: true,
+              user_metadata: { name: user?.name || 'Vikram Mehta', role: user?.role || 'transport_admin' },
+            });
+            if (!error && created.user && user) {
+              user.supabaseAuthId = created.user.id;
+            }
+          }
+        } catch (err: any) {
+          return res.status(500).json({ error: err?.message || 'Failed to activate Supabase Auth account.' });
+        }
+      }
+
       const { hash, salt } = hashPassword(password);
       store.adminCredentials.set(email, {
         email,
-        name: 'Vikram Mehta',
-        role: 'transport_admin',
+        name: user?.name || 'Vikram Mehta',
+        role: user?.role || 'transport_admin',
         passwordHash: hash,
         salt,
       });
-      let user = store.users.find((u) => u.email.toLowerCase() === email);
       if (!user) {
         user = {
           id: `usr-${Date.now()}`,
@@ -416,6 +493,24 @@ export async function createApp(): Promise<Express> {
         user.status = 'Active';
         user.lastActiveAt = 'Online now';
       }
+      if (supabase && store.supabaseTablesReady) {
+        try {
+          await supabase.from('app_users').upsert({
+            id: user.id,
+            supabase_auth_id: user.supabaseAuthId || null,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            status: user.status,
+            campus_scope: user.campusScope,
+            phone: user.phone,
+            external_id: user.externalId,
+            last_active_at: user.lastActiveAt,
+          });
+        } catch (err) {
+          console.error('Supabase app_users upsert warning:', err);
+        }
+      }
       const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role });
       addAudit(user.name, 'Accepted administrator invitation', store.institution.name);
       return res.json({ token, user });
@@ -427,6 +522,28 @@ export async function createApp(): Promise<Express> {
     const phone = cleanStr(req.body?.phone || '+91 120 457 0000', 40);
     const address = cleanStr(req.body?.address || store.institution.address, 240);
     const campusCount = Math.max(1, Math.min(50, Number(req.body?.campusCount || 3)));
+
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'A valid official email address is required.' });
+    }
+
+    let supabaseAuthId: string | undefined;
+    if (supabase) {
+      try {
+        const { data: created, error } = await supabase.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { name: 'Super Admin', role: 'super_admin', campus_scope: 'All Campuses', phone },
+        });
+        if (error) {
+          return res.status(409).json({ error: error.message || 'Could not register administrator in Supabase Auth.' });
+        }
+        supabaseAuthId = created.user?.id;
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'Failed to create Supabase Auth user.' });
+      }
+    }
 
     store.institution = {
       ...store.institution,
@@ -448,19 +565,51 @@ export async function createApp(): Promise<Express> {
       salt,
     });
 
-    const user: AppUser = {
-      id: `usr-${Date.now()}`,
-      name: 'Super Admin',
-      email,
-      role: 'super_admin',
-      status: 'Active',
-      campusScope: 'All Campuses',
-      phone,
-      externalId: 'SU-ADM-001',
-      lastActiveAt: 'Online now',
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
-    store.users.unshift(user);
+    const existingUser = store.users.find((u) => u.email.toLowerCase() === email);
+    const user: AppUser = existingUser
+      ? {
+          ...existingUser,
+          ...(supabaseAuthId ? { supabaseAuthId } : {}),
+          role: 'super_admin',
+          status: 'Active',
+          phone,
+          lastActiveAt: 'Online now',
+        }
+      : {
+          id: `usr-${Date.now()}`,
+          ...(supabaseAuthId ? { supabaseAuthId } : {}),
+          name: 'Super Admin',
+          email,
+          role: 'super_admin',
+          status: 'Active',
+          campusScope: 'All Campuses',
+          phone,
+          externalId: 'SU-ADM-001',
+          lastActiveAt: 'Online now',
+          createdAt: new Date().toISOString().slice(0, 10),
+        };
+    if (!existingUser) store.users.unshift(user);
+    else Object.assign(existingUser, user);
+
+    if (supabase && store.supabaseTablesReady) {
+      try {
+        await supabase.from('app_users').upsert({
+          id: user.id,
+          supabase_auth_id: user.supabaseAuthId || null,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+          campus_scope: user.campusScope,
+          phone: user.phone,
+          external_id: user.externalId,
+          last_active_at: user.lastActiveAt,
+        });
+      } catch (err) {
+        console.error('Supabase app_users upsert warning:', err);
+      }
+    }
+
     const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role });
     addAudit(user.name, 'Registered institution workspace', instName);
     res.json({ token, user, institution: store.institution });
@@ -491,7 +640,7 @@ export async function createApp(): Promise<Express> {
     res.json({ verified: true });
   });
 
-  app.post('/api/auth/reset-password', (req, res) => {
+  app.post('/api/auth/reset-password', async (req, res) => {
     const email = cleanStr(req.body?.email, 120).toLowerCase();
     const code = cleanStr(req.body?.code, 10);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -502,17 +651,33 @@ export async function createApp(): Promise<Express> {
     if (password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters.' });
     }
-    const { hash, salt } = hashPassword(password);
     const existing = store.users.find((u) => u.email.toLowerCase() === email);
+    if (!existing) {
+      return res.status(404).json({ error: 'No account found for this email address.' });
+    }
+    const supabase = getSupabaseAdmin();
+    if (supabase && existing.supabaseAuthId) {
+      try {
+        const { error } = await supabase.auth.admin.updateUserById(existing.supabaseAuthId, {
+          password,
+        });
+        if (error) {
+          return res.status(500).json({ error: error.message || 'Could not update Supabase Auth password.' });
+        }
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'Could not update Supabase Auth password.' });
+      }
+    }
+    const { hash, salt } = hashPassword(password);
     store.adminCredentials.set(email, {
       email,
-      name: existing?.name || 'Administrator',
-      role: existing?.role || 'transport_admin',
+      name: existing.name,
+      role: existing.role,
       passwordHash: hash,
       salt,
     });
     store.resetOtps.delete(email);
-    addAudit(existing?.name || email, 'Completed password reset', email);
+    addAudit(existing.name, 'Completed password reset', email);
     res.json({ updated: true });
   });
 
@@ -667,8 +832,12 @@ export async function createApp(): Promise<Express> {
 
   app.get('/api/olamaps/autocomplete', requireAuth, async (req, res) => {
     const input = cleanStr(req.query.input || '', 120);
-    const predictions = await fetchOlaAutocomplete(input);
-    res.json({ predictions, configured: getOlaMapsConfig().configured });
+    try {
+      const predictions = await fetchOlaAutocomplete(input);
+      res.json({ predictions, configured: getOlaMapsConfig().configured });
+    } catch (err: any) {
+      res.status(502).json({ error: err?.message || 'Ola Maps autocomplete error' });
+    }
   });
 
   app.post('/api/olamaps/directions', requireAuth, async (req, res) => {
@@ -683,7 +852,7 @@ export async function createApp(): Promise<Express> {
     const supabase = getSupabaseAdmin();
     if (!supabase) {
       return res.status(400).json({
-        error: 'Supabase environment variables (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY) are not configured in Settings -> Secrets.',
+        error: 'Supabase environment variables (SUPABASE_URL and SUPABASE_SECRET_KEY) are not configured in Settings -> Secrets.',
       });
     }
     await syncFromSupabaseIfConfigured();
@@ -790,28 +959,36 @@ export async function createApp(): Promise<Express> {
 
     const supabase = getSupabaseAdmin();
     if (supabase && target.supabaseAuthId) {
-      await supabase.auth.admin.updateUserById(target.supabaseAuthId, {
-        ban_duration: target.status === 'Suspended' ? '87600h' : 'none',
-        user_metadata: {
-          name: target.name,
-          role: target.role,
-          campus_scope: target.campusScope,
-          phone: target.phone,
-          external_id: target.externalId,
-        },
-      });
+      try {
+        await supabase.auth.admin.updateUserById(target.supabaseAuthId, {
+          ban_duration: target.status === 'Suspended' ? '87600h' : 'none',
+          user_metadata: {
+            name: target.name,
+            role: target.role,
+            campus_scope: target.campusScope,
+            phone: target.phone,
+            external_id: target.externalId,
+          },
+        });
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'Failed to update Supabase Auth user' });
+      }
     }
     if (supabase && store.supabaseTablesReady) {
-      await supabase
-        .from('app_users')
-        .update({
-          name: target.name,
-          role: target.role,
-          status: target.status,
-          campus_scope: target.campusScope,
-          phone: target.phone,
-        })
-        .eq('id', target.id);
+      try {
+        await supabase
+          .from('app_users')
+          .update({
+            name: target.name,
+            role: target.role,
+            status: target.status,
+            campus_scope: target.campusScope,
+            phone: target.phone,
+          })
+          .eq('id', target.id);
+      } catch (err) {
+        console.error('Supabase app_users update warning:', err);
+      }
     }
 
     addAudit(req.session!.name, 'Updated user account', `${target.name} -> ${target.role} (${target.status})`);
@@ -826,10 +1003,18 @@ export async function createApp(): Promise<Express> {
 
     const supabase = getSupabaseAdmin();
     if (supabase && removed.supabaseAuthId) {
-      await supabase.auth.admin.deleteUser(removed.supabaseAuthId);
+      try {
+        await supabase.auth.admin.deleteUser(removed.supabaseAuthId);
+      } catch (err: any) {
+        console.error('Supabase Auth deleteUser warning:', err);
+      }
     }
     if (supabase && store.supabaseTablesReady) {
-      await supabase.from('app_users').delete().eq('id', removed.id);
+      try {
+        await supabase.from('app_users').delete().eq('id', removed.id);
+      } catch (err) {
+        console.error('Supabase app_users delete warning:', err);
+      }
     }
 
     addAudit(req.session!.name, 'Deleted user account', removed.email);
@@ -878,19 +1063,23 @@ export async function createApp(): Promise<Express> {
 
     const supabase = getSupabaseAdmin();
     if (supabase && store.supabaseTablesReady) {
-      await supabase.from('vehicles').insert({
-        id: newVehicle.id,
-        registration: newVehicle.registration,
-        model: newVehicle.model,
-        type: newVehicle.type,
-        capacity: newVehicle.capacity,
-        fuel_type: newVehicle.fuelType,
-        gps_device_id: newVehicle.gpsDeviceId,
-        campus_id: newVehicle.campusId,
-        campus_name: newVehicle.campusName,
-        availability: newVehicle.availability,
-        status: newVehicle.status,
-      });
+      try {
+        await supabase.from('vehicles').insert({
+          id: newVehicle.id,
+          registration: newVehicle.registration,
+          model: newVehicle.model,
+          type: newVehicle.type,
+          capacity: newVehicle.capacity,
+          fuel_type: newVehicle.fuelType,
+          gps_device_id: newVehicle.gpsDeviceId,
+          campus_id: newVehicle.campusId,
+          campus_name: newVehicle.campusName,
+          availability: newVehicle.availability,
+          status: newVehicle.status,
+        });
+      } catch (err) {
+        console.error('Supabase vehicles insert warning:', err);
+      }
     }
 
     store.vehicles.unshift(newVehicle);

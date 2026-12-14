@@ -4,6 +4,10 @@
     {
       "source": "/api/:route*",
       "destination": "/api/index?__route=:route*"
+    },
+    {
+      "source": "/((?!api/|assets/|.*\\.[A-Za-z0-9]+$).*)",
+      "destination": "/index.html"
     }
   ]
 }

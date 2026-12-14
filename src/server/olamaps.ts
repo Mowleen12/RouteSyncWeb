@@ -154,27 +154,32 @@ export async function fetchOlaAutocomplete(input: string) {
     const lower = q.toLowerCase();
     return FALLBACK_NCR_PLACES.filter((p) => p.description.toLowerCase().includes(lower));
   }
-  const url = `${OLA_BASE}/places/v1/autocomplete?input=${encodeURIComponent(q)}&location=28.5200,77.4000&api_key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    headers: { 'X-Request-Id': crypto.randomUUID() },
-  });
-  if (!res.ok) {
+  try {
+    const url = `${OLA_BASE}/places/v1/autocomplete?input=${encodeURIComponent(q)}&location=28.5200,77.4000&api_key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      headers: { 'X-Request-Id': crypto.randomUUID() },
+    });
+    if (!res.ok) {
+      const lower = q.toLowerCase();
+      return FALLBACK_NCR_PLACES.filter((p) => p.description.toLowerCase().includes(lower));
+    }
+    const data = (await res.json()) as {
+      predictions?: Array<{
+        place_id?: string;
+        description?: string;
+        geometry?: { location?: { lat?: number; lng?: number } };
+      }>;
+    };
+    return (data.predictions || []).map((p, idx) => ({
+      place_id: p.place_id || `ola-${idx}`,
+      description: p.description || 'Unknown Location',
+      lat: p.geometry?.location?.lat,
+      lng: p.geometry?.location?.lng,
+    }));
+  } catch {
     const lower = q.toLowerCase();
     return FALLBACK_NCR_PLACES.filter((p) => p.description.toLowerCase().includes(lower));
   }
-  const data = (await res.json()) as {
-    predictions?: Array<{
-      place_id?: string;
-      description?: string;
-      geometry?: { location?: { lat?: number; lng?: number } };
-    }>;
-  };
-  return (data.predictions || []).map((p, idx) => ({
-    place_id: p.place_id || `ola-${idx}`,
-    description: p.description || 'Unknown Location',
-    lat: p.geometry?.location?.lat,
-    lng: p.geometry?.location?.lng,
-  }));
 }
 
 export async function fetchOlaDirections(
