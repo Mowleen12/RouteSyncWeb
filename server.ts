@@ -7,6 +7,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import {
   addActivity,
   addAudit,
+  buildMobileMePayload,
   buildWorkspacePayload,
   computeAnalytics,
   emitRealtime,
@@ -37,7 +38,7 @@ import {
   rewriteOlaUrlsToProxy,
   withOlaApiKey,
 } from './src/server/olamaps.ts';
-import type { AppUser, Driver, Passenger, UserRole, Vehicle } from './src/types/routesync.ts';
+import type { AppUser, ChatMessage, Driver, Passenger, UserRole, Vehicle } from './src/types/routesync.ts';
 
 dotenv.config();
 
@@ -640,6 +641,23 @@ export async function createApp(): Promise<Express> {
     res.json({ verified: true });
   });
 
+  app.post('/api/auth/otp-login', (req: AuthedRequest, res) => {
+    const email = cleanStr(req.body?.email, 120).toLowerCase();
+    const code = cleanStr(req.body?.code, 10);
+    const record = store.resetOtps.get(email);
+    if (!record || record.expiresAt < Date.now() || record.code !== code) {
+      return res.status(400).json({ error: 'Invalid or expired verification code.' });
+    }
+    const user = store.users.find((u) => u.email.toLowerCase() === email);
+    if (!user) return res.status(404).json({ error: 'No RouteSync account found for this email.' });
+    if (user.status === 'Suspended') {
+      return res.status(403).json({ error: 'This account has been suspended.' });
+    }
+    store.resetOtps.delete(email);
+    const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role });
+    res.json({ token, user });
+  });
+
   app.post('/api/auth/reset-password', async (req, res) => {
     const email = cleanStr(req.body?.email, 120).toLowerCase();
     const code = cleanStr(req.body?.code, 10);
@@ -724,6 +742,48 @@ export async function createApp(): Promise<Express> {
     await syncFromSupabaseIfConfigured();
     const campus = cleanStr(req.query.campus || 'all', 40) || 'all';
     res.json(buildWorkspacePayload(campus));
+  });
+
+  // Mobile app contract: the website is the source of truth; the app reads outcomes here.
+  app.get('/api/mobile/me', requireAuth, async (req: AuthedRequest, res) => {
+    await syncFromSupabaseIfConfigured();
+    const payload = buildMobileMePayload(req.session!.email, req.session!.role);
+    if (!payload) {
+      return res.status(404).json({
+        error: 'No passenger or driver profile is linked to this account email.',
+      });
+    }
+    res.json(payload);
+  });
+
+  app.get('/api/mobile/messages', requireAuth, (req: AuthedRequest, res) => {
+    const routeId = cleanStr(req.query.routeId, 80);
+    const messages = routeId
+      ? store.chatMessages.filter((m) => m.routeId === routeId)
+      : store.chatMessages;
+    res.json({ messages: messages.slice(-100) });
+  });
+
+  app.post('/api/mobile/messages', requireAuth, (req: AuthedRequest, res) => {
+    const routeId = cleanStr(req.body?.routeId, 80);
+    const text = cleanStr(req.body?.text, 1000);
+    if (!routeId || !text) {
+      return res.status(400).json({ error: 'routeId and text are required.' });
+    }
+    const message: ChatMessage = {
+      id: crypto.randomUUID(),
+      routeId,
+      senderEmail: req.session!.email,
+      senderName: req.session!.name,
+      text,
+      sentAt: new Date().toISOString(),
+    };
+    store.chatMessages.push(message);
+    if (store.chatMessages.length > 500) {
+      store.chatMessages.splice(0, store.chatMessages.length - 500);
+    }
+    emitRealtime('chat_message', message);
+    res.status(201).json({ message });
   });
 
   app.get('/api/analytics', requireAuth, async (req, res) => {

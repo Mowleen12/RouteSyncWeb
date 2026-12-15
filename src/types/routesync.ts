@@ -314,3 +314,51 @@ export interface WorkspacePayload {
     provider: 'olamaps' | 'corridor-fallback';
   };
 }
+
+export interface ChatMessage {
+  id: string;
+  routeId: string;
+  senderEmail: string;
+  senderName: string;
+  text: string;
+  sentAt: string;
+}
+
+export type MobileRole = 'student' | 'faculty' | 'driver';
+
+export interface MobileBoardingItem {
+  id: string;
+  name: string;
+  studentId: string;
+  pickupStop: string;
+  selfReportedStatus: Passenger['selfReportedStatus'];
+  driverVerifiedStatus: Passenger['driverVerifiedStatus'];
+  phone: string;
+}
+
+export interface MobileMePayload {
+  role: MobileRole;
+  identity: {
+    id: string;
+    name: string;
+    email: string;
+    roleLabel: string;
+  };
+  institution: InstitutionConfig | null;
+  campus: Campus | null;
+  route: TransitRoute | null;
+  stops: RouteStop[];
+  schedules: ScheduleItem[];
+  vehicle: Vehicle | null;
+  driver: Driver | null;
+  trip: TripRecord | null;
+  notifications: NotificationItem[];
+  attendance: {
+    selfReportedStatus: Passenger['selfReportedStatus'];
+    selfReportedTime: string;
+    driverVerifiedStatus: Passenger['driverVerifiedStatus'];
+    driverVerifiedTime: string;
+  } | null;
+  passengers: MobileBoardingItem[];
+  messages: ChatMessage[];
+}

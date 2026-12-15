@@ -6,10 +6,13 @@ import type {
   AppUser,
   AuditLog,
   Campus,
+  ChatMessage,
   ComplaintItem,
   Driver,
   InstitutionConfig,
   MaintenanceRecord,
+  MobileMePayload,
+  MobileRole,
   NotificationItem,
   Passenger,
   RouteStop,
@@ -50,6 +53,7 @@ interface StoreState {
   users: AppUser[];
   activityLogs: ActivityLog[];
   auditLogs: AuditLog[];
+  chatMessages: ChatMessage[];
   adminCredentials: Map<string, AdminCredentialRecord>;
   resetOtps: Map<string, { code: string; expiresAt: number }>;
   supabaseTablesReady: boolean;
@@ -824,6 +828,7 @@ function createInitialState(): StoreState {
         timestamp: '05 Dec 2026 at 08:10 AM',
       },
     ],
+    chatMessages: [],
     adminCredentials: new Map(),
     resetOtps: new Map(),
     supabaseTablesReady: false,
@@ -1032,6 +1037,102 @@ export function buildWorkspacePayload(campusFilter = 'all'): WorkspacePayload {
   };
 }
 
+export function buildMobileMePayload(email: string, sessionRole: UserRole): MobileMePayload | null {
+  const normalized = email.trim().toLowerCase();
+  const driver = store.drivers.find((d) => d.email.toLowerCase() === normalized);
+  const passenger = store.passengers.find((p) => p.email.toLowerCase() === normalized);
+  const isDriver = Boolean(driver) && (!passenger || sessionRole === 'driver');
+
+  if (isDriver && driver) {
+    const routeId = driver.routeId || store.vehicles.find((v) => v.id === driver.vehicleId)?.routeId || '';
+    const route = store.routes.find((r) => r.id === routeId) || null;
+    const vehicle =
+      store.vehicles.find((v) => v.id === driver.vehicleId) ||
+      store.vehicles.find((v) => v.routeId === routeId) ||
+      null;
+    const trip =
+      store.trips.find((t) => t.routeId === routeId && t.status !== 'Completed' && t.status !== 'Cancelled') ||
+      null;
+    return {
+      role: 'driver',
+      identity: { id: driver.id, name: driver.name, email: driver.email, roleLabel: 'Driver' },
+      institution: store.institution,
+      campus:
+        store.campuses.find((c) => c.id === (vehicle?.campusId || route?.campusId)) ||
+        store.campuses.find((c) => c.isPrimary) ||
+        null,
+      route,
+      stops: store.stops
+        .filter((s) => s.routeId === routeId)
+        .sort((a, b) => a.orderIndex - b.orderIndex),
+      schedules: store.schedules.filter((s) => s.routeId === routeId),
+      vehicle,
+      driver,
+      trip,
+      notifications: store.notifications,
+      attendance: null,
+      passengers: store.passengers
+        .filter((p) => p.routeId === routeId)
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          studentId: p.id,
+          pickupStop: p.pickupStop,
+          selfReportedStatus: p.selfReportedStatus,
+          driverVerifiedStatus: p.driverVerifiedStatus,
+          phone: p.phone,
+        })),
+      messages: store.chatMessages.filter((m) => m.routeId === routeId).slice(-100),
+    };
+  }
+
+  if (passenger) {
+    const routeId = passenger.routeId;
+    const route = store.routes.find((r) => r.id === routeId) || null;
+    const vehicle = store.vehicles.find((v) => v.routeId === routeId) || null;
+    const driver =
+      store.drivers.find((d) => d.id === vehicle?.driverId) ||
+      store.drivers.find((d) => d.routeId === routeId) ||
+      null;
+    const role: MobileRole = passenger.role === 'Faculty' ? 'faculty' : 'student';
+    return {
+      role,
+      identity: {
+        id: passenger.id,
+        name: passenger.name,
+        email: passenger.email,
+        roleLabel: passenger.role,
+      },
+      institution: store.institution,
+      campus:
+        store.campuses.find((c) => c.id === (vehicle?.campusId || route?.campusId)) ||
+        store.campuses.find((c) => c.isPrimary) ||
+        null,
+      route,
+      stops: store.stops
+        .filter((s) => s.routeId === routeId)
+        .sort((a, b) => a.orderIndex - b.orderIndex),
+      schedules: store.schedules.filter((s) => s.routeId === routeId),
+      vehicle,
+      driver,
+      trip:
+        store.trips.find((t) => t.routeId === routeId && t.status !== 'Completed' && t.status !== 'Cancelled') ||
+        null,
+      notifications: store.notifications,
+      attendance: {
+        selfReportedStatus: passenger.selfReportedStatus,
+        selfReportedTime: passenger.selfReportedTime,
+        driverVerifiedStatus: passenger.driverVerifiedStatus,
+        driverVerifiedTime: passenger.driverVerifiedTime,
+      },
+      passengers: [],
+      messages: store.chatMessages.filter((m) => m.routeId === routeId).slice(-100),
+    };
+  }
+
+  return null;
+}
+
 const persistedCollections = {
   campuses: () => store.campuses,
   vehicles: () => store.vehicles,
@@ -1047,6 +1148,7 @@ const persistedCollections = {
   complaints: () => store.complaints,
   activityLogs: () => store.activityLogs,
   auditLogs: () => store.auditLogs,
+  chatMessages: () => store.chatMessages,
 } as const;
 
 type PersistedCollection = keyof typeof persistedCollections;
@@ -1131,6 +1233,9 @@ function restorePersistedCollection(collection: PersistedCollection, items: unkn
       break;
     case 'auditLogs':
       store.auditLogs = items as AuditLog[];
+      break;
+    case 'chatMessages':
+      store.chatMessages = items as ChatMessage[];
       break;
   }
 }
