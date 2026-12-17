@@ -90,6 +90,9 @@ create table if not exists public.institutions (
   updated_at timestamptz not null default now()
 );
 
+grant usage on schema public to service_role;
+grant select, insert, update on table public.institutions to service_role;
+
 create table if not exists public.app_users (
   id text primary key,
   supabase_auth_id uuid,
