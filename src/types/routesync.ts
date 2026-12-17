@@ -1,5 +1,6 @@
 export type UserRole =
   | 'super_admin'
+  | 'institution_admin'
   | 'transport_admin'
   | 'operations_staff'
   | 'driver'
@@ -9,6 +10,7 @@ export type AccountStatus = 'Active' | 'Invited' | 'Suspended';
 
 export interface AppUser {
   id: string;
+  tenantId?: string;
   name: string;
   email: string;
   role: UserRole;
@@ -23,6 +25,7 @@ export interface AppUser {
 
 export interface InstitutionConfig {
   id: string;
+  tenantId?: string;
   name: string;
   type: 'University' | 'College' | 'School' | 'Corporate Office';
   email: string;
@@ -38,10 +41,12 @@ export interface InstitutionConfig {
   vehicleLimit: number;
   passengerLimit: number;
   renewalDate: string;
+  syncRevision?: number;
 }
 
 export interface Campus {
   id: string;
+  tenantId?: string;
   name: string;
   subtitle: string;
   vehicleCount: number;
@@ -52,6 +57,7 @@ export type VehicleStatus = 'On Route' | 'Delayed' | 'Idle' | 'Maintenance' | 'O
 
 export interface Vehicle {
   id: string;
+  tenantId?: string;
   registration: string;
   model: string;
   type: 'AC Bus' | 'Standard Bus' | 'Shuttle';
@@ -84,6 +90,7 @@ export interface Vehicle {
 
 export interface MaintenanceRecord {
   id: string;
+  tenantId?: string;
   vehicleId: string;
   title: string;
   subtitle: string;
@@ -95,6 +102,7 @@ export type DriverStatus = 'On Route' | 'Delayed' | 'Standby' | 'On Leave';
 
 export interface Driver {
   id: string;
+  tenantId?: string;
   name: string;
   employeeId: string;
   phone: string;
@@ -117,6 +125,7 @@ export interface Driver {
 
 export interface RouteStop {
   id: string;
+  tenantId?: string;
   routeId: string;
   name: string;
   coordinates: string;
@@ -132,6 +141,7 @@ export interface RouteStop {
 
 export interface TransitRoute {
   id: string;
+  tenantId?: string;
   code: string;
   name: string;
   campusId: string;
@@ -148,6 +158,7 @@ export interface TransitRoute {
 
 export interface Passenger {
   id: string;
+  tenantId?: string;
   name: string;
   institutionId: string;
   role: 'Student' | 'Faculty' | 'Employee';
@@ -168,6 +179,7 @@ export interface Passenger {
 
 export interface ScheduleItem {
   id: string;
+  tenantId?: string;
   routeId: string;
   routeName: string;
   shift: 'Morning Pickup' | 'Evening Drop-off';
@@ -181,6 +193,7 @@ export interface ScheduleItem {
 
 export interface TripRecord {
   id: string;
+  tenantId?: string;
   tripCode: string;
   routeId: string;
   routeName: string;
@@ -197,6 +210,7 @@ export interface TripRecord {
 
 export interface NotificationItem {
   id: string;
+  tenantId?: string;
   title: string;
   audience: string;
   message: string;
@@ -206,6 +220,7 @@ export interface NotificationItem {
 
 export interface SupportTicket {
   id: string;
+  tenantId?: string;
   ticketCode: string;
   title: string;
   passengerName: string;
@@ -216,6 +231,7 @@ export interface SupportTicket {
 
 export interface ComplaintItem {
   id: string;
+  tenantId?: string;
   ticketCode: string;
   priority: 'High Priority' | 'Medium Priority' | 'GPS Failure';
   category: string;
@@ -229,6 +245,7 @@ export interface ComplaintItem {
 
 export interface ActivityLog {
   id: string;
+  tenantId?: string;
   icon: string;
   tone: 'lime' | 'neutral' | 'coral';
   title: string;
@@ -238,6 +255,7 @@ export interface ActivityLog {
 
 export interface AuditLog {
   id: string;
+  tenantId?: string;
   actor: string;
   action: string;
   target: string;
@@ -292,6 +310,7 @@ export interface AnalyticsSnapshot {
 
 export interface WorkspacePayload {
   institution: InstitutionConfig;
+  revision?: number;
   campuses: Campus[];
   vehicles: Vehicle[];
   maintenanceRecords: MaintenanceRecord[];
@@ -317,6 +336,7 @@ export interface WorkspacePayload {
 
 export interface ChatMessage {
   id: string;
+  tenantId?: string;
   routeId: string;
   senderEmail: string;
   senderName: string;
@@ -326,8 +346,16 @@ export interface ChatMessage {
 
 export type MobileRole = 'student' | 'faculty' | 'driver';
 
+export interface SyncResponse<T> {
+  revision: number;
+  changed: boolean;
+  data?: T;
+  profile?: T;
+}
+
 export interface MobileBoardingItem {
   id: string;
+  tenantId?: string;
   name: string;
   studentId: string;
   pickupStop: string;
@@ -338,8 +366,10 @@ export interface MobileBoardingItem {
 
 export interface MobileMePayload {
   role: MobileRole;
+  revision?: number;
   identity: {
     id: string;
+  tenantId?: string;
     name: string;
     email: string;
     roleLabel: string;

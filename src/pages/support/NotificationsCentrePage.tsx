@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AppShell } from '../../components/AppShell';
 import { useApp } from '../../context/AppContext';
+import type { NotificationItem } from '../../types/routesync';
 
 export function NotificationsCentrePage() {
   const { workspace, apiFetch, refreshWorkspace, showToast } = useApp();
@@ -15,6 +16,7 @@ export function NotificationsCentrePage() {
     'Vehicle UP 16 BT 4092 is delayed by 12 minutes due to DND Flyway congestion. Updated ETA at Botanical Garden: 08:27 AM.'
   );
   const [sending, setSending] = useState(false);
+  const [deletingNotification, setDeletingNotification] = useState<NotificationItem | null>(null);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,6 +31,21 @@ export function NotificationsCentrePage() {
       setTab('history');
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to send notification');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleDeleteNotification = async () => {
+    if (!deletingNotification) return;
+    setSending(true);
+    try {
+      await apiFetch(`/api/notifications/${deletingNotification.id}`, { method: 'DELETE' });
+      await refreshWorkspace();
+      showToast('success', `Deleted notification "${deletingNotification.title}"`);
+      setDeletingNotification(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to delete notification');
     } finally {
       setSending(false);
     }
@@ -162,9 +179,18 @@ export function NotificationsCentrePage() {
                     Target: {n.audience} · {n.sentAt}
                   </span>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-success-surface text-success-text font-label text-label-sm shrink-0">
-                  {n.deliveredText}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="px-2.5 py-0.5 rounded-full bg-success-surface text-success-text font-label text-label-sm shrink-0">
+                    {n.deliveredText}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDeletingNotification(n)}
+                    className="px-2.5 py-1 rounded-sm bg-coral-surface text-coral-text font-label text-label-sm hover:opacity-85 cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -209,6 +235,23 @@ export function NotificationsCentrePage() {
             ))}
           </div>
         </section>
+      )}
+
+      {deletingNotification && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <div className="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <h3 className="font-headline text-headline-sm text-graphite">Delete Notification</h3>
+            <p className="font-body text-body-md text-sage-text">
+              Delete <span className="font-medium text-graphite">{deletingNotification.title}</span> from notification history? It will no longer appear in the mobile inbox.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDeletingNotification(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+              <button type="button" disabled={sending} onClick={handleDeleteNotification} className="px-4 py-2 rounded-md bg-coral text-on-coral font-label text-label-md cursor-pointer disabled:opacity-60">
+                {sending ? 'Deleting...' : 'Delete Notification'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </AppShell>
   );

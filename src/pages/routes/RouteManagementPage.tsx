@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AppShell } from '../../components/AppShell';
 import { OlaMapView } from '../../components/OlaMapView';
 import { useApp } from '../../context/AppContext';
-import type { RouteStop } from '../../types/routesync';
+import type { RouteStop, TransitRoute } from '../../types/routesync';
 
 export function RouteManagementPage() {
   const { workspace, apiFetch, refreshWorkspace, showToast } = useApp();
@@ -43,6 +43,16 @@ export function RouteManagementPage() {
     passengerCount: 10,
   });
   const [deleteStopTarget, setDeleteStopTarget] = useState<RouteStop | null>(null);
+  const [editingRoute, setEditingRoute] = useState<TransitRoute | null>(null);
+  const [deletingRoute, setDeletingRoute] = useState<TransitRoute | null>(null);
+  const [editRouteForm, setEditRouteForm] = useState({
+    name: '',
+    vehicleReg: '',
+    driverName: '',
+    distanceKm: '',
+    durationMin: '',
+    status: 'Active' as 'Active' | 'Draft' | 'Paused',
+  });
 
   const handleCalculateOlaRoute = async () => {
     if (builderStops.length < 2) return;
@@ -167,6 +177,56 @@ export function RouteManagementPage() {
     }
   };
 
+  const openEditRoute = (route: TransitRoute) => {
+    setEditingRoute(route);
+    setEditRouteForm({
+      name: route.name,
+      vehicleReg: route.vehicleReg,
+      driverName: route.driverName,
+      distanceKm: String(route.distanceKm),
+      durationMin: String(route.durationMin),
+      status: route.status,
+    });
+  };
+
+  const handleSaveRouteEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRoute) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/routes/${editingRoute.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...editRouteForm,
+          distanceKm: Number(editRouteForm.distanceKm) || undefined,
+          durationMin: Number(editRouteForm.durationMin) || undefined,
+        }),
+      });
+      await refreshWorkspace();
+      showToast('success', `Updated route ${editRouteForm.name}`);
+      setEditingRoute(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to update route');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteRoute = async () => {
+    if (!deletingRoute) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/routes/${deletingRoute.id}`, { method: 'DELETE' });
+      await refreshWorkspace();
+      showToast('success', `Deleted route ${deletingRoute.name}`);
+      setDeletingRoute(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to delete route');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <AppShell
       title="Routes & Stops"
@@ -232,6 +292,7 @@ export function RouteManagementPage() {
                     <th className="px-4 py-3 font-label text-label-md text-sage-text">Driver</th>
                     <th className="px-4 py-3 font-label text-label-md text-sage-text">Passengers</th>
                     <th className="px-4 py-3 font-label text-label-md text-sage-text">Status</th>
+                    <th className="px-4 py-3 font-label text-label-md text-sage-text text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-grey">
@@ -259,6 +320,24 @@ export function RouteManagementPage() {
                         <span className="px-2.5 py-1 rounded-full bg-success-surface text-success-text font-label text-label-sm">
                           {r.status}
                         </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditRoute(r)}
+                            className="px-2.5 py-1 rounded-sm border border-border-grey bg-pure-white font-label text-label-sm text-graphite hover:bg-light-sage cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingRoute(r)}
+                            className="px-2.5 py-1 rounded-sm bg-coral-surface text-coral-text font-label text-label-sm hover:opacity-85 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -604,6 +683,92 @@ export function RouteManagementPage() {
                 className="px-4 py-2 rounded-md bg-coral text-on-coral font-label text-label-md cursor-pointer"
               >
                 {saving ? 'Deleting...' : 'Delete Stop'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Route Modal */}
+      {editingRoute && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <div className="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-border-grey mb-4">
+              <h3 className="font-headline text-headline-sm text-graphite">Edit Route {editingRoute.code}</h3>
+              <button type="button" onClick={() => setEditingRoute(null)} className="p-1 text-sage-text hover:text-graphite cursor-pointer">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <form onSubmit={handleSaveRouteEdit} className="flex flex-col gap-3.5">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-graphite">Route name</span>
+                <input type="text" required value={editRouteForm.name} onChange={(e) => setEditRouteForm((f) => ({ ...f, name: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Assigned vehicle</span>
+                  <select value={editRouteForm.vehicleReg} onChange={(e) => setEditRouteForm((f) => ({ ...f, vehicleReg: e.target.value }))} className="px-3 py-2 rounded-md border border-border-grey text-body-md text-graphite">
+                    {!vehicles.some((v) => v.registration === editRouteForm.vehicleReg) && (
+                      <option value={editRouteForm.vehicleReg}>{editRouteForm.vehicleReg}</option>
+                    )}
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.registration}>{v.registration}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Assigned driver</span>
+                  <select value={editRouteForm.driverName} onChange={(e) => setEditRouteForm((f) => ({ ...f, driverName: e.target.value }))} className="px-3 py-2 rounded-md border border-border-grey text-body-md text-graphite">
+                    {!drivers.some((d) => d.name === editRouteForm.driverName) && (
+                      <option value={editRouteForm.driverName}>{editRouteForm.driverName}</option>
+                    )}
+                    {drivers.map((d) => (
+                      <option key={d.id} value={d.name}>{d.name}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Distance (km)</span>
+                  <input type="number" min="0" step="0.1" value={editRouteForm.distanceKm} onChange={(e) => setEditRouteForm((f) => ({ ...f, distanceKm: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Duration (min)</span>
+                  <input type="number" min="1" value={editRouteForm.durationMin} onChange={(e) => setEditRouteForm((f) => ({ ...f, durationMin: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Status</span>
+                  <select value={editRouteForm.status} onChange={(e) => setEditRouteForm((f) => ({ ...f, status: e.target.value as 'Active' | 'Draft' | 'Paused' }))} className="px-3 py-2 rounded-md border border-border-grey text-body-md text-graphite">
+                    <option value="Active">Active</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Paused">Paused</option>
+                  </select>
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingRoute(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+                <button type="submit" disabled={saving} className="px-4 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md cursor-pointer disabled:opacity-60">
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Route Confirmation */}
+      {deletingRoute && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <div className="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <h3 className="font-headline text-headline-sm text-graphite">Delete Route {deletingRoute.code}?</h3>
+            <p className="font-body text-body-md text-sage-text">
+              Delete <span className="font-medium text-graphite">{deletingRoute.name}</span> and its {deletingRoute.stopCount} stops? This cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDeletingRoute(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+              <button type="button" disabled={saving} onClick={handleDeleteRoute} className="px-4 py-2 rounded-md bg-coral text-on-coral font-label text-label-md cursor-pointer disabled:opacity-60">
+                {saving ? 'Deleting...' : 'Delete Route'}
               </button>
             </div>
           </div>

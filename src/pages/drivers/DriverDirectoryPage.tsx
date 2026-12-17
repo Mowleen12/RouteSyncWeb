@@ -20,6 +20,14 @@ export function DriverDirectoryPage() {
   const [assignOpen, setAssignOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingDriver, setEditingDriver] = useState<import('../../types/routesync').Driver | null>(null);
+  const [deletingDriver, setDeletingDriver] = useState<import('../../types/routesync').Driver | null>(null);
+  const [editDriverForm, setEditDriverForm] = useState({
+    phone: '',
+    licenceExpiry: '',
+    address: '',
+    availability: '',
+  });
 
   const [assignForm, setAssignForm] = useState({
     driverId: drivers[2]?.id || drivers[0]?.id || 'd3',
@@ -77,6 +85,50 @@ export function DriverDirectoryPage() {
       setAddOpen(false);
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to add driver');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEditDriver = (driver: import('../../types/routesync').Driver) => {
+    setEditingDriver(driver);
+    setEditDriverForm({
+      phone: driver.phone || '',
+      licenceExpiry: driver.licenceExpiry || '',
+      address: driver.address || '',
+      availability: driver.availability || '',
+    });
+  };
+
+  const handleSaveDriverEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDriver) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/drivers/${editingDriver.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(editDriverForm),
+      });
+      await refreshWorkspace();
+      showToast('success', `Updated driver ${editingDriver.name}`);
+      setEditingDriver(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to update driver');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteDriver = async () => {
+    if (!deletingDriver) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/drivers/${deletingDriver.id}`, { method: 'DELETE' });
+      await refreshWorkspace();
+      showToast('success', `Removed driver ${deletingDriver.name}`);
+      setDeletingDriver(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to delete driver');
     } finally {
       setSaving(false);
     }
@@ -151,6 +203,7 @@ export function DriverDirectoryPage() {
                 </th>
                 <th className="px-4 py-3 font-label text-label-md text-sage-text">Availability</th>
                 <th className="px-4 py-3 font-label text-label-md text-sage-text">Status</th>
+                <th className="px-4 py-3 font-label text-label-md text-sage-text text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-grey">
@@ -196,6 +249,24 @@ export function DriverDirectoryPage() {
                     >
                       {d.status}
                     </span>
+                  </td>
+                  <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditDriver(d)}
+                        className="px-2.5 py-1 rounded-sm border border-border-grey bg-pure-white font-label text-label-sm text-graphite hover:bg-light-sage cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingDriver(d)}
+                        className="px-2.5 py-1 rounded-sm bg-coral-surface text-coral-text font-label text-label-sm hover:opacity-85 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -372,6 +443,62 @@ export function DriverDirectoryPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Driver Modal */}
+      {editingDriver && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <div className="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-border-grey mb-4">
+              <h3 className="font-headline text-headline-sm text-graphite">Edit Driver - {editingDriver.name}</h3>
+              <button type="button" onClick={() => setEditingDriver(null)} className="p-1 text-sage-text hover:text-graphite cursor-pointer">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <form onSubmit={handleSaveDriverEdit} className="flex flex-col gap-3.5">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-graphite">Phone number</span>
+                <input type="tel" value={editDriverForm.phone} onChange={(e) => setEditDriverForm((f) => ({ ...f, phone: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-graphite">Licence expiry</span>
+                <input type="text" value={editDriverForm.licenceExpiry} onChange={(e) => setEditDriverForm((f) => ({ ...f, licenceExpiry: e.target.value }))} placeholder="e.g. 12 Aug 2028" className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-graphite">Address</span>
+                <input type="text" value={editDriverForm.address} onChange={(e) => setEditDriverForm((f) => ({ ...f, address: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-graphite">Availability</span>
+                <input type="text" value={editDriverForm.availability} onChange={(e) => setEditDriverForm((f) => ({ ...f, availability: e.target.value }))} placeholder="e.g. Morning Shift" className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingDriver(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+                <button type="submit" disabled={saving} className="px-4 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md cursor-pointer disabled:opacity-60">
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Driver Confirmation */}
+      {deletingDriver && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <div className="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <h3 className="font-headline text-headline-sm text-graphite">Delete Driver</h3>
+            <p className="font-body text-body-md text-sage-text">
+              Remove <span className="font-medium text-graphite">{deletingDriver.name}</span> ({deletingDriver.employeeId}) and unassign their vehicle and route?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDeletingDriver(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+              <button type="button" disabled={saving} onClick={handleDeleteDriver} className="px-4 py-2 rounded-md bg-coral text-on-coral font-label text-label-md cursor-pointer disabled:opacity-60">
+                {saving ? 'Deleting...' : 'Delete Driver'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -73,6 +73,7 @@ create table if not exists public.institutions (
   id text primary key,
   name text not null,
   type text not null default 'University',
+  sync_revision bigint not null default 0,
   email text not null,
   phone text not null,
   address text not null,
@@ -94,7 +95,8 @@ create table if not exists public.app_users (
   supabase_auth_id uuid,
   name text not null,
   email text not null unique,
-  role text not null check (role in ('super_admin','transport_admin','operations_staff','driver','passenger')),
+  role text not null check (role in ('super_admin','institution_admin','transport_admin','operations_staff','driver','passenger')),
+  institution_id text not null default 'inst-sharda' references public.institutions(id),
   status text not null default 'Active' check (status in ('Active','Invited','Suspended')),
   campus_scope text not null default 'All Campuses',
   phone text not null default '',
@@ -102,6 +104,9 @@ create table if not exists public.app_users (
   last_active_at text not null default 'Just now',
   created_at timestamptz not null default now()
 );
+
+create index if not exists app_users_institution_role_idx
+  on public.app_users (institution_id, role);
 
 create table if not exists public.vehicles (
   id text primary key,
@@ -115,6 +120,7 @@ create table if not exists public.vehicles (
   driver_name text not null default 'Unassigned',
   route_id text,
   route_name text not null default 'Main Transport Bay',
+  institution_id text not null default 'inst-sharda',
   campus_id text not null default 'gn',
   campus_name text not null default 'Greater Noida Main',
   availability text not null default 'Available',
@@ -129,6 +135,9 @@ create table if not exists public.vehicles (
   map_y integer not null default 262,
   updated_at timestamptz not null default now()
 );
+
+create index if not exists vehicles_institution_idx
+  on public.vehicles (institution_id);
 
 create table if not exists public.drivers (
   id text primary key,
@@ -265,16 +274,45 @@ create table if not exists public.audit_logs (
 -- Server-only persistence for the RouteSync workspace state. RLS stays enabled
 -- without anon policies; only the server-side Supabase secret can access it.
 create table if not exists public.routesync_records (
+  institution_id text not null default 'inst-sharda',
   record_type text not null,
   record_id text not null,
   payload jsonb not null,
   updated_at timestamptz not null default now(),
-  primary key (record_type, record_id)
+  primary key (institution_id, record_type, record_id)
 );
+
+create index if not exists routesync_records_institution_updated_idx
+  on public.routesync_records (institution_id, record_type, updated_at);
 
 alter table public.routesync_records enable row level security;
 grant usage on schema public to service_role;
 grant select, insert, update, delete on table public.routesync_records to service_role;
+
+create or replace function public.bump_sync_revision(p_institution_id text)
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  next_revision bigint;
+begin
+  update public.institutions
+  set sync_revision = sync_revision + 1
+  where id = p_institution_id
+  returning sync_revision into next_revision;
+
+  if next_revision is null then
+    raise exception 'Unknown RouteSync institution: %', p_institution_id;
+  end if;
+
+  return next_revision;
+end;
+$$;
+
+revoke all on function public.bump_sync_revision(text) from public, anon, authenticated;
+grant execute on function public.bump_sync_revision(text) to service_role;
 
 -- Enable Realtime on operational tables for live dashboard analytics
 do $$

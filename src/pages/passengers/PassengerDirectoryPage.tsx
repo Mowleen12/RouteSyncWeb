@@ -15,6 +15,19 @@ export function PassengerDirectoryPage() {
   const [assignOpen, setAssignOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingPassenger, setEditingPassenger] = useState<Passenger | null>(null);
+  const [deletingPassenger, setDeletingPassenger] = useState<Passenger | null>(null);
+  const [editPassengerForm, setEditPassengerForm] = useState({
+    name: '',
+    institutionId: '',
+    role: 'Student' as Passenger['role'],
+    department: '',
+    phone: '',
+    email: '',
+    routeId: '',
+    pickupStop: '',
+    status: 'Active' as Passenger['status'],
+  });
 
   const [csvText, setCsvText] = useState(
     'Rohan Gupta,SU-2026-9012,Student,B.Tech ME,Botanical Garden\nSneha Iyer,SU-FAC-312,Faculty,Biotechnology,Sector 18 Metro'
@@ -136,6 +149,56 @@ export function PassengerDirectoryPage() {
     }
   };
 
+  const openEditPassenger = (p: Passenger) => {
+    setEditingPassenger(p);
+    setEditPassengerForm({
+      name: p.name,
+      institutionId: p.institutionId,
+      role: p.role,
+      department: p.department || '',
+      phone: p.phone || '',
+      email: p.email || '',
+      routeId: p.routeId,
+      pickupStop: p.pickupStop || '',
+      status: p.status,
+    });
+  };
+
+  const handleSavePassengerEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPassenger) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/passengers/${editingPassenger.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(editPassengerForm),
+      });
+      await refreshWorkspace();
+      showToast('success', `Updated ${editPassengerForm.name}`);
+      setEditingPassenger(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to update passenger');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeletePassenger = async () => {
+    if (!deletingPassenger) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/passengers/${deletingPassenger.id}`, { method: 'DELETE' });
+      await refreshWorkspace();
+      setSelectedIds((prev) => prev.filter((id) => id !== deletingPassenger.id));
+      showToast('success', `Removed passenger ${deletingPassenger.name}`);
+      setDeletingPassenger(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to delete passenger');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <AppShell
       title="Passengers"
@@ -233,6 +296,7 @@ export function PassengerDirectoryPage() {
                 </th>
                 <th className="px-4 py-3 font-label text-label-md text-sage-text">Pickup Stop</th>
                 <th className="px-4 py-3 font-label text-label-md text-sage-text">Status</th>
+                <th className="px-4 py-3 font-label text-label-md text-sage-text text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-grey text-body-sm">
@@ -271,6 +335,24 @@ export function PassengerDirectoryPage() {
                       <span className="px-2.5 py-0.5 rounded-full bg-success-surface text-success-text font-label text-label-sm">
                         {p.status}
                       </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditPassenger(p)}
+                          className="px-2.5 py-1 rounded-sm border border-border-grey bg-pure-white font-label text-label-sm text-graphite hover:bg-light-sage cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingPassenger(p)}
+                          className="px-2.5 py-1 rounded-sm bg-coral-surface text-coral-text font-label text-label-sm hover:opacity-85 cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -415,6 +497,98 @@ export function PassengerDirectoryPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Passenger Modal */}
+      {editingPassenger && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <div className="w-full max-w-lg bg-pure-white border border-border-grey rounded-lg p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-border-grey mb-4">
+              <h3 className="font-headline text-headline-sm text-graphite">Edit Passenger</h3>
+              <button type="button" onClick={() => setEditingPassenger(null)} className="p-1 text-sage-text hover:text-graphite cursor-pointer">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <form onSubmit={handleSavePassengerEdit} className="flex flex-col gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Full name</span>
+                  <input type="text" required value={editPassengerForm.name} onChange={(e) => setEditPassengerForm((f) => ({ ...f, name: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Institution ID</span>
+                  <input type="text" value={editPassengerForm.institutionId} onChange={(e) => setEditPassengerForm((f) => ({ ...f, institutionId: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Role</span>
+                  <select value={editPassengerForm.role} onChange={(e) => setEditPassengerForm((f) => ({ ...f, role: e.target.value as Passenger['role'] }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite bg-pure-white">
+                    <option value="Student">Student</option>
+                    <option value="Faculty">Faculty</option>
+                    <option value="Employee">Employee</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Status</span>
+                  <select value={editPassengerForm.status} onChange={(e) => setEditPassengerForm((f) => ({ ...f, status: e.target.value as Passenger['status'] }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite bg-pure-white">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Department</span>
+                  <input type="text" value={editPassengerForm.department} onChange={(e) => setEditPassengerForm((f) => ({ ...f, department: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Phone</span>
+                  <input type="tel" value={editPassengerForm.phone} onChange={(e) => setEditPassengerForm((f) => ({ ...f, phone: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+                </label>
+                <label className="flex flex-col gap-1 sm:col-span-2">
+                  <span className="font-label text-label-md text-graphite">Email</span>
+                  <input type="email" value={editPassengerForm.email} onChange={(e) => setEditPassengerForm((f) => ({ ...f, email: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Assigned Route</span>
+                  <select value={editPassengerForm.routeId} onChange={(e) => setEditPassengerForm((f) => ({ ...f, routeId: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite bg-pure-white">
+                    {!routes.some((r) => r.id === editPassengerForm.routeId) && (
+                      <option value={editPassengerForm.routeId}>{editingPassenger.routeName}</option>
+                    )}
+                    {routes.map((r) => (
+                      <option key={r.id} value={r.id}>{r.code} - {r.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-md text-graphite">Pickup Stop</span>
+                  <input type="text" value={editPassengerForm.pickupStop} onChange={(e) => setEditPassengerForm((f) => ({ ...f, pickupStop: e.target.value }))} className="px-3.5 py-2 rounded-md border border-border-grey text-body-md text-graphite" />
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingPassenger(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+                <button type="submit" disabled={saving} className="px-4 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md cursor-pointer">
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Passenger Confirmation */}
+      {deletingPassenger && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <div className="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <h3 className="font-headline text-headline-sm text-graphite">Delete Passenger</h3>
+            <p className="font-body text-body-md text-sage-text">
+              Remove <span className="font-medium text-graphite">{deletingPassenger.name}</span> ({deletingPassenger.institutionId}) from this institution's roster?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDeletingPassenger(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+              <button type="button" disabled={saving} onClick={handleDeletePassenger} className="px-4 py-2 rounded-md bg-coral text-on-coral font-label text-label-md cursor-pointer disabled:opacity-60">
+                {saving ? 'Deleting...' : 'Delete Passenger'}
+              </button>
+            </div>
           </div>
         </div>
       )}

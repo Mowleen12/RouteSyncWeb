@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import type {
   AnalyticsSnapshot,
   AppUser,
+  SyncResponse,
   WorkspacePayload,
 } from '../types/routesync';
 
@@ -26,6 +27,9 @@ interface AppContextValue {
   currentUser: AppUser | null;
   bootstrapStatus: BootstrapStatus;
   workspace: WorkspacePayload | null;
+  revision: number | null;
+  institutionId: string | null;
+  setInstitutionId: (institutionId: string) => void;
   campusFilter: string;
   setCampusFilter: (campus: string) => void;
   globalSearch: string;
@@ -51,6 +55,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [workspace, setWorkspace] = useState<WorkspacePayload | null>(null);
+  const [revision, setRevision] = useState<number | null>(null);
+  const [institutionId, setInstitutionIdState] = useState<string | null>(null);
   const [campusFilter, setCampusFilterState] = useState<string>('all');
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [realtimeLive, setRealtimeLive] = useState<boolean>(false);
@@ -64,6 +70,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const abortStreamRef = useRef<AbortController | null>(null);
   const pollingErrorReportedRef = useRef(false);
+  const revisionRef = useRef<number | null>(null);
+  const institutionIdRef = useRef<string | null>(null);
+  const campusFilterRef = useRef<string>('all');
+  const workspaceRef = useRef<WorkspacePayload | null>(null);
+
+  const applyRevision = useCallback((next: number | null) => {
+    revisionRef.current = next;
+    setRevision(next);
+  }, []);
+
+  const applyWorkspace = useCallback((next: WorkspacePayload | null) => {
+    workspaceRef.current = next;
+    setWorkspace(next);
+    if (next?.institution?.id) {
+      if (next.revision !== undefined) applyRevision(next.revision);
+      if (!institutionIdRef.current) {
+        institutionIdRef.current = next.institution.id;
+        setInstitutionIdState(next.institution.id);
+      }
+    }
+  }, [applyRevision]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -137,35 +164,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshWorkspace = useCallback(
-    async (campusOverride?: string) => {
+    async (campusOverride?: string, force = false) => {
       if (!token) return;
-      const targetCampus = campusOverride ?? campusFilter;
+      const targetCampus = campusOverride ?? campusFilterRef.current;
+      const params = new URLSearchParams({ campus: targetCampus });
+      if (institutionIdRef.current) params.set('institutionId', institutionIdRef.current);
+      if (!force && revisionRef.current !== null) {
+        params.set('revision', String(revisionRef.current));
+      }
       try {
-        const data = await apiFetch<WorkspacePayload>(
-          `/api/workspace?campus=${encodeURIComponent(targetCampus)}`
-        );
-        setWorkspace(data);
+        const data = await apiFetch<SyncResponse<WorkspacePayload>>(`/api/workspace?${params}`);
+        if (data.changed && data.data) {
+          applyWorkspace(data.data);
+          applyRevision(data.revision);
+        }
+        setRealtimeLive(true);
+        pollingErrorReportedRef.current = false;
       } catch (err: any) {
-        showToast('error', err?.message || 'Failed to sync workspace');
+        setRealtimeLive(false);
+        if (!pollingErrorReportedRef.current) {
+          showToast('error', err?.message || 'Failed to sync workspace');
+          pollingErrorReportedRef.current = true;
+        }
       }
     },
-    [token, campusFilter, apiFetch, showToast]
+    [token, apiFetch, showToast, applyWorkspace, applyRevision]
   );
 
   const setCampusFilter = useCallback(
     (campus: string) => {
+      campusFilterRef.current = campus;
       setCampusFilterState(campus);
       if (token) {
-        refreshWorkspace(campus);
+        refreshWorkspace(campus, true);
       }
     },
     [token, refreshWorkspace]
   );
 
+  const setInstitutionId = useCallback(
+    (nextInstitutionId: string) => {
+      institutionIdRef.current = nextInstitutionId;
+      setInstitutionIdState(nextInstitutionId);
+      applyRevision(null);
+      applyWorkspace(null);
+      if (token) {
+        refreshWorkspace(undefined, true);
+      }
+    },
+    [token, refreshWorkspace, applyRevision, applyWorkspace]
+  );
+
   const setSession = useCallback((newToken: string, user: AppUser) => {
     setToken(newToken);
     setCurrentUser(user);
-  }, []);
+    const nextInstitution = user.tenantId || null;
+    institutionIdRef.current = nextInstitution;
+    setInstitutionIdState(nextInstitution);
+    applyRevision(null);
+  }, [applyRevision]);
 
   const logout = useCallback(() => {
     if (abortStreamRef.current) {
@@ -174,15 +231,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     setToken(null);
     setCurrentUser(null);
-    setWorkspace(null);
+    applyWorkspace(null);
+    applyRevision(null);
+    institutionIdRef.current = null;
+    setInstitutionIdState(null);
     setRealtimeLive(false);
     navigate('/login');
-  }, [navigate]);
+  }, [navigate, applyWorkspace, applyRevision]);
 
-  // Fetch initial workspace + open authenticated SSE stream when signed in
+  // Fetch initial workspace, poll revision every 3s, and keep the SSE stream for instant updates
   useEffect(() => {
     if (!token) return;
-    refreshWorkspace();
+    refreshWorkspace(undefined, true);
 
     const ctrl = new AbortController();
     abortStreamRef.current = ctrl;
@@ -219,9 +279,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             try {
               const payload = JSON.parse(dataStr);
               if (eventName === 'workspace_update') {
-                setWorkspace(payload as WorkspacePayload);
+                const next = payload as WorkspacePayload;
+                if (!workspaceRef.current || next.institution?.id === workspaceRef.current.institution?.id) {
+                  workspaceRef.current = next;
+                  setWorkspace(next);
+                }
               } else if (eventName === 'telemetry_tick') {
                 const tick = payload as {
+                  institutionId?: string;
                   analytics: AnalyticsSnapshot;
                   vehicles: Array<{
                     id: string;
@@ -233,10 +298,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                     onboardCount: number;
                   }>;
                 };
+                if (!tick.institutionId || tick.institutionId !== workspaceRef.current?.institution?.id) continue;
                 setWorkspace((prev) => {
                   if (!prev) return prev;
                   const vMap = new Map(tick.vehicles.map((v) => [v.id, v]));
-                  return {
+                  const next = {
                     ...prev,
                     analytics: tick.analytics,
                     vehicles: prev.vehicles.map((v) => {
@@ -244,6 +310,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                       return upd ? { ...v, ...upd } : v;
                     }),
                   };
+                  workspaceRef.current = next;
+                  return next;
                 });
               }
             } catch {
@@ -258,29 +326,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     connectStream();
 
-    const refreshInterval = window.setInterval(async () => {
-      try {
-        const data = await apiFetch<WorkspacePayload>(
-          `/api/workspace?campus=${encodeURIComponent(campusFilter)}`
-        );
-        setWorkspace(data);
-        setRealtimeLive(true);
-        pollingErrorReportedRef.current = false;
-      } catch (err) {
-        setRealtimeLive(false);
-        if (!pollingErrorReportedRef.current) {
-          showToast('error', err instanceof Error ? err.message : 'Workspace sync failed');
-          pollingErrorReportedRef.current = true;
-        }
+    const refreshInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshWorkspace();
       }
-    }, 15000);
+    }, 3000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshWorkspace();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       window.clearInterval(refreshInterval);
+      document.removeEventListener('visibilitychange', onVisibility);
       ctrl.abort();
       setRealtimeLive(false);
     };
-  }, [token, campusFilter, refreshWorkspace, apiFetch, showToast]);
+  }, [token, refreshWorkspace]);
 
   return (
     <AppContext.Provider
@@ -291,6 +356,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         currentUser,
         bootstrapStatus,
         workspace,
+        revision,
+        institutionId,
+        setInstitutionId,
         campusFilter,
         setCampusFilter,
         globalSearch,

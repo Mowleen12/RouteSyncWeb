@@ -28,6 +28,8 @@ import type {
 import { getOlaMapsStatus } from './olamaps.ts';
 import { getSupabaseAdmin, getSupabaseConfig } from './supabase.ts';
 
+export const DEFAULT_INSTITUTION_ID = 'inst-sharda';
+
 export interface AdminCredentialRecord {
   email: string;
   name: string;
@@ -38,6 +40,7 @@ export interface AdminCredentialRecord {
 
 interface StoreState {
   institution: InstitutionConfig;
+  institutions: InstitutionConfig[];
   campuses: Campus[];
   vehicles: Vehicle[];
   maintenanceRecords: MaintenanceRecord[];
@@ -87,7 +90,8 @@ function nowTimeLabel(): string {
 }
 
 function createInitialState(): StoreState {
-  return {
+  const state: StoreState = {
+    institutions: [],
     institution: {
       id: 'inst-sharda',
       name: 'Sharda University',
@@ -835,9 +839,50 @@ function createInitialState(): StoreState {
     lastSyncedAt: new Date().toISOString(),
     gpsSyncSecondsAgo: 4,
   };
+  state.institutions = [state.institution];
+  return state;
 }
 
 export const store: StoreState = createInitialState();
+
+export function getInstitution(institutionId = DEFAULT_INSTITUTION_ID): InstitutionConfig | null {
+  return store.institutions.find((institution) => institution.id === institutionId) ?? null;
+}
+
+export function normalizeTenantId(value: unknown): string {
+  return typeof value === 'string' && value ? value : DEFAULT_INSTITUTION_ID;
+}
+
+export function scopedByInstitution<T extends { tenantId?: string }>(
+  items: T[],
+  institutionId = DEFAULT_INSTITUTION_ID
+): T[] {
+  return items.filter((item) => normalizeTenantId(item.tenantId) === institutionId);
+}
+
+export function getInstitutionRevision(institutionId = DEFAULT_INSTITUTION_ID): number {
+  return Number(getInstitution(institutionId)?.syncRevision ?? 0);
+}
+
+export async function bumpInstitutionRevision(institutionId = DEFAULT_INSTITUTION_ID): Promise<number> {
+  const institution = getInstitution(institutionId);
+  if (!institution) throw new Error(`Unknown RouteSync institution: ${institutionId}`);
+
+  const supabase = getSupabaseAdmin();
+  if (supabase && store.supabaseTablesReady) {
+    const { data, error } = await supabase.rpc('bump_sync_revision', {
+      p_institution_id: institutionId,
+    });
+    if (error) throw error;
+    const revision = Number(data);
+    institution.syncRevision = revision;
+    institution.tenantId = institutionId;
+    return revision;
+  }
+
+  institution.syncRevision = Number(institution.syncRevision || 0) + 1;
+  return institution.syncRevision;
+}
 
 let workspaceTableReady = false;
 let workspaceStorageErrorCode: string | null = null;
@@ -869,9 +914,16 @@ export function emitRealtime(event: string, data: unknown): void {
   }
 }
 
-export function addActivity(icon: string, tone: ActivityLog['tone'], title: string, subtitle: string): void {
+export function addActivity(
+  icon: string,
+  tone: ActivityLog['tone'],
+  title: string,
+  subtitle: string,
+  tenantId = DEFAULT_INSTITUTION_ID
+): void {
   store.activityLogs.unshift({
     id: `act-${Date.now()}`,
+    tenantId,
     icon,
     tone,
     title,
@@ -883,9 +935,16 @@ export function addActivity(icon: string, tone: ActivityLog['tone'], title: stri
   }
 }
 
-export function addAudit(actor: string, action: string, target: string, source = 'Admin Console'): void {
+export function addAudit(
+  actor: string,
+  action: string,
+  target: string,
+  source = 'Admin Console',
+  tenantId = DEFAULT_INSTITUTION_ID
+): void {
   store.auditLogs.unshift({
     id: `aud-${Date.now()}`,
+    tenantId,
     actor,
     action,
     target,
@@ -897,17 +956,27 @@ export function addAudit(actor: string, action: string, target: string, source =
   }
 }
 
-export function computeAnalytics(campusFilter = 'all'): AnalyticsSnapshot {
+export function computeAnalytics(
+  institutionId = DEFAULT_INSTITUTION_ID,
+  campusFilter = 'all'
+): AnalyticsSnapshot {
+  const vehicles = scopedByInstitution(store.vehicles, institutionId);
+  const drivers = scopedByInstitution(store.drivers, institutionId);
+  const passengers = scopedByInstitution(store.passengers, institutionId);
+  const schedules = scopedByInstitution(store.schedules, institutionId);
+  const trips = scopedByInstitution(store.trips, institutionId);
+  const users = scopedByInstitution(store.users, institutionId);
+  const complaints = scopedByInstitution(store.complaints, institutionId);
   const campusVehicles =
     campusFilter === 'all'
-      ? store.vehicles
-      : store.vehicles.filter((v) => v.campusId === campusFilter);
+      ? vehicles
+      : vehicles.filter((v) => v.campusId === campusFilter);
 
   const scaleFactor =
     campusFilter === 'all' ? 1 : campusFilter === 'gn' ? 0.58 : 0.42;
 
   const baseTotal = campusFilter === 'all' ? 48 : campusFilter === 'gn' ? 28 : 20;
-  const deltaVehicles = store.vehicles.length - 5;
+  const deltaVehicles = vehicles.length - 5;
   const totalVehicles = Math.max(campusVehicles.length, baseTotal + deltaVehicles);
 
   const onRouteSample = campusVehicles.filter((v) => v.status === 'On Route').length;
@@ -924,18 +993,18 @@ export function computeAnalytics(campusFilter = 'all'): AnalyticsSnapshot {
   const activeVehicles = Math.min(totalVehicles, vehiclesOnRoute + idleVehicles + delayedVehicles);
   const availableVehicles = Math.max(0, totalVehicles - activeVehicles);
 
-  const totalDrivers = Math.max(store.drivers.length, Math.round(54 * scaleFactor) + (store.drivers.length - 3));
-  const onDutyDrivers = Math.min(totalDrivers, Math.round(48 * scaleFactor) + (store.drivers.length - 3));
+  const totalDrivers = Math.max(drivers.length, Math.round(54 * scaleFactor) + (drivers.length - 3));
+  const onDutyDrivers = Math.min(totalDrivers, Math.round(48 * scaleFactor) + (drivers.length - 3));
 
   const registeredPassengers = Math.max(
-    store.passengers.length,
-    Math.round(2140 * scaleFactor) + (store.passengers.length - 4)
+    passengers.length,
+    Math.round(2140 * scaleFactor) + (passengers.length - 4)
   );
 
-  const presentSample = store.passengers.filter((p) => p.selfReportedStatus === 'Present').length;
-  const absentSample = store.passengers.filter((p) => p.selfReportedStatus === 'Absent').length;
-  const pendingSample = store.passengers.filter((p) => p.selfReportedStatus === 'Pending').length;
-  const boardedSample = store.passengers.filter((p) => p.driverVerifiedStatus === 'Boarded').length;
+  const presentSample = passengers.filter((p) => p.selfReportedStatus === 'Present').length;
+  const absentSample = passengers.filter((p) => p.selfReportedStatus === 'Absent').length;
+  const pendingSample = passengers.filter((p) => p.selfReportedStatus === 'Pending').length;
+  const boardedSample = passengers.filter((p) => p.driverVerifiedStatus === 'Boarded').length;
 
   const selfReportedPresent = Math.round(1892 * scaleFactor) + (presentSample - 3);
   const selfReportedAbsent = Math.max(0, Math.round(146 * scaleFactor) + absentSample);
@@ -943,11 +1012,19 @@ export function computeAnalytics(campusFilter = 'all'): AnalyticsSnapshot {
   const driverVerifiedBoarded = Math.round(1842 * scaleFactor) + (boardedSample - 2);
   const driverVerifiedNotBoarded = Math.max(0, registeredPassengers - driverVerifiedBoarded);
 
-  const openComplaintsCount = store.complaints.filter((c) => c.status !== 'Resolved').length;
+  const openComplaintsCount = complaints.filter((c) => c.status !== 'Resolved').length;
 
-  const roles: UserRole[] = ['super_admin', 'transport_admin', 'operations_staff', 'driver', 'passenger'];
+  const roles: UserRole[] = [
+    'super_admin',
+    'institution_admin',
+    'transport_admin',
+    'operations_staff',
+    'driver',
+    'passenger',
+  ];
   const roleLabels: Record<UserRole, string> = {
     super_admin: 'Super Admin',
+    institution_admin: 'Institution Admin',
     transport_admin: 'Transport Admin',
     operations_staff: 'Operations Staff',
     driver: 'Driver',
@@ -968,7 +1045,7 @@ export function computeAnalytics(campusFilter = 'all'): AnalyticsSnapshot {
     registeredPassengers,
     activeTrips: vehiclesOnRoute,
     delayedTrips: delayedVehicles,
-    scheduledTripsToday: Math.round(86 * scaleFactor) + (store.schedules.length - 3),
+    scheduledTripsToday: Math.round(86 * scaleFactor) + (schedules.length - 3),
     completedTripsToday: Math.round(41 * scaleFactor),
     cancelledTripsToday: Math.round(4 * scaleFactor),
     selfReportedPresent,
@@ -976,13 +1053,13 @@ export function computeAnalytics(campusFilter = 'all'): AnalyticsSnapshot {
     selfReportedPending,
     driverVerifiedBoarded,
     driverVerifiedNotBoarded,
-    monthlyTrips: Math.round(2184 * scaleFactor) + (store.trips.length - 3),
+    monthlyTrips: Math.round(2184 * scaleFactor) + (trips.length - 3),
     tripCompletionRate: 97.8,
     fleetUtilisationRate: Number(((activeVehicles / Math.max(1, totalVehicles)) * 100).toFixed(1)),
     avgBoardingRate: Number(((driverVerifiedBoarded / Math.max(1, registeredPassengers)) * 100).toFixed(1)),
     onTimeRate: 96.4,
-    totalUsersCount: store.users.length,
-    activeUsersCount: store.users.filter((u) => u.status === 'Active').length,
+    totalUsersCount: users.length,
+    activeUsersCount: users.filter((u) => u.status === 'Active').length,
     openComplaintsCount,
     gpsSyncSecondsAgo: store.gpsSyncSecondsAgo,
     hourlyRidership: [
@@ -995,7 +1072,7 @@ export function computeAnalytics(campusFilter = 'all'): AnalyticsSnapshot {
     roleBreakdown: roles.map((role) => ({
       role,
       label: roleLabels[role],
-      count: store.users.filter((u) => u.role === role).length,
+      count: users.filter((u) => u.role === role).length,
     })),
     updatedAt: new Date().toISOString(),
   };
@@ -1013,65 +1090,87 @@ export function getSupabaseStatus(): SupabaseStatus {
   };
 }
 
-export function buildWorkspacePayload(campusFilter = 'all'): WorkspacePayload {
+export function buildWorkspacePayload(
+  institutionId = DEFAULT_INSTITUTION_ID,
+  campusFilter = 'all'
+): WorkspacePayload {
+  const institution = getInstitution(institutionId) ?? store.institution;
   return {
-    institution: store.institution,
-    campuses: store.campuses,
-    vehicles: store.vehicles,
-    maintenanceRecords: store.maintenanceRecords,
-    drivers: store.drivers,
-    routes: store.routes,
-    stops: store.stops,
-    passengers: store.passengers,
-    schedules: store.schedules,
-    trips: store.trips,
-    notifications: store.notifications,
-    supportTickets: store.supportTickets,
-    complaints: store.complaints,
-    users: store.users,
-    activityLogs: store.activityLogs,
-    auditLogs: store.auditLogs,
-    analytics: computeAnalytics(campusFilter),
+    institution,
+    revision: getInstitutionRevision(institutionId),
+    campuses: scopedByInstitution(store.campuses, institutionId),
+    vehicles: scopedByInstitution(store.vehicles, institutionId),
+    maintenanceRecords: scopedByInstitution(store.maintenanceRecords, institutionId),
+    drivers: scopedByInstitution(store.drivers, institutionId),
+    routes: scopedByInstitution(store.routes, institutionId),
+    stops: scopedByInstitution(store.stops, institutionId),
+    passengers: scopedByInstitution(store.passengers, institutionId),
+    schedules: scopedByInstitution(store.schedules, institutionId),
+    trips: scopedByInstitution(store.trips, institutionId),
+    notifications: scopedByInstitution(store.notifications, institutionId),
+    supportTickets: scopedByInstitution(store.supportTickets, institutionId),
+    complaints: scopedByInstitution(store.complaints, institutionId),
+    users: scopedByInstitution(store.users, institutionId),
+    activityLogs: scopedByInstitution(store.activityLogs, institutionId),
+    auditLogs: scopedByInstitution(store.auditLogs, institutionId),
+    analytics: computeAnalytics(institutionId, campusFilter),
     supabase: getSupabaseStatus(),
     olaMaps: getOlaMapsStatus(),
   };
 }
 
-export function buildMobileMePayload(email: string, sessionRole: UserRole): MobileMePayload | null {
+export function buildMobileMePayload(
+  email: string,
+  sessionRole: UserRole,
+  institutionId = DEFAULT_INSTITUTION_ID
+): MobileMePayload | null {
   const normalized = email.trim().toLowerCase();
-  const driver = store.drivers.find((d) => d.email.toLowerCase() === normalized);
-  const passenger = store.passengers.find((p) => p.email.toLowerCase() === normalized);
+  const institution = getInstitution(institutionId) ?? store.institution;
+  const drivers = scopedByInstitution(store.drivers, institutionId);
+  const passengers = scopedByInstitution(store.passengers, institutionId);
+  const vehicles = scopedByInstitution(store.vehicles, institutionId);
+  const routes = scopedByInstitution(store.routes, institutionId);
+  const campuses = scopedByInstitution(store.campuses, institutionId);
+  const stops = scopedByInstitution(store.stops, institutionId);
+  const schedules = scopedByInstitution(store.schedules, institutionId);
+  const trips = scopedByInstitution(store.trips, institutionId);
+  const notifications = scopedByInstitution(store.notifications, institutionId);
+  const chatMessages = scopedByInstitution(store.chatMessages, institutionId);
+  const driver = drivers.find((d) => d.email.toLowerCase() === normalized);
+  const passenger = passengers.find((p) => p.email.toLowerCase() === normalized);
   const isDriver = Boolean(driver) && (!passenger || sessionRole === 'driver');
+  const revision = getInstitutionRevision(institutionId);
 
   if (isDriver && driver) {
-    const routeId = driver.routeId || store.vehicles.find((v) => v.id === driver.vehicleId)?.routeId || '';
-    const route = store.routes.find((r) => r.id === routeId) || null;
+    const routeId = driver.routeId || vehicles.find((v) => v.id === driver.vehicleId)?.routeId || '';
+    const route = routes.find((r) => r.id === routeId) || null;
     const vehicle =
-      store.vehicles.find((v) => v.id === driver.vehicleId) ||
-      store.vehicles.find((v) => v.routeId === routeId) ||
+      vehicles.find((v) => v.id === driver.vehicleId) ||
+      vehicles.find((v) => v.routeId === routeId) ||
       null;
     const trip =
-      store.trips.find((t) => t.routeId === routeId && t.status !== 'Completed' && t.status !== 'Cancelled') ||
+      trips.find((t) => t.routeId === routeId && t.status !== 'Completed' && t.status !== 'Cancelled') ||
       null;
     return {
       role: 'driver',
+      revision,
       identity: { id: driver.id, name: driver.name, email: driver.email, roleLabel: 'Driver' },
-      institution: store.institution,
+      institution,
       campus:
-        store.campuses.find((c) => c.id === (vehicle?.campusId || route?.campusId)) ||
-        store.campuses.find((c) => c.isPrimary) ||
+        campuses.find((c) => c.id === (vehicle?.campusId || route?.campusId)) ||
+        campuses.find((c) => c.isPrimary) ||
         null,
       route,
-      stops: store.stops
+      stops: stops
         .filter((s) => s.routeId === routeId)
         .sort((a, b) => a.orderIndex - b.orderIndex),
-      schedules: store.schedules.filter((s) => s.routeId === routeId),
+      schedules: schedules.filter((s) => s.routeId === routeId),
       vehicle,
       driver,
       trip,
-      notifications: store.notifications,
+      notifications,
       attendance: null,
-      passengers: store.passengers
+      passengers: passengers
         .filter((p) => p.routeId === routeId)
         .map((p) => ({
           id: p.id,
@@ -1082,43 +1181,44 @@ export function buildMobileMePayload(email: string, sessionRole: UserRole): Mobi
           driverVerifiedStatus: p.driverVerifiedStatus,
           phone: p.phone,
         })),
-      messages: store.chatMessages.filter((m) => m.routeId === routeId).slice(-100),
+      messages: chatMessages.filter((m) => m.routeId === routeId).slice(-100),
     };
   }
 
   if (passenger) {
     const routeId = passenger.routeId;
-    const route = store.routes.find((r) => r.id === routeId) || null;
-    const vehicle = store.vehicles.find((v) => v.routeId === routeId) || null;
+    const route = routes.find((r) => r.id === routeId) || null;
+    const vehicle = vehicles.find((v) => v.routeId === routeId) || null;
     const driver =
-      store.drivers.find((d) => d.id === vehicle?.driverId) ||
-      store.drivers.find((d) => d.routeId === routeId) ||
+      drivers.find((d) => d.id === vehicle?.driverId) ||
+      drivers.find((d) => d.routeId === routeId) ||
       null;
     const role: MobileRole = passenger.role === 'Faculty' ? 'faculty' : 'student';
     return {
       role,
+      revision,
       identity: {
         id: passenger.id,
         name: passenger.name,
         email: passenger.email,
         roleLabel: passenger.role,
       },
-      institution: store.institution,
+      institution,
       campus:
-        store.campuses.find((c) => c.id === (vehicle?.campusId || route?.campusId)) ||
-        store.campuses.find((c) => c.isPrimary) ||
+        campuses.find((c) => c.id === (vehicle?.campusId || route?.campusId)) ||
+        campuses.find((c) => c.isPrimary) ||
         null,
       route,
-      stops: store.stops
+      stops: stops
         .filter((s) => s.routeId === routeId)
         .sort((a, b) => a.orderIndex - b.orderIndex),
-      schedules: store.schedules.filter((s) => s.routeId === routeId),
+      schedules: schedules.filter((s) => s.routeId === routeId),
       vehicle,
       driver,
       trip:
-        store.trips.find((t) => t.routeId === routeId && t.status !== 'Completed' && t.status !== 'Cancelled') ||
+        trips.find((t) => t.routeId === routeId && t.status !== 'Completed' && t.status !== 'Cancelled') ||
         null,
-      notifications: store.notifications,
+      notifications,
       attendance: {
         selfReportedStatus: passenger.selfReportedStatus,
         selfReportedTime: passenger.selfReportedTime,
@@ -1126,7 +1226,7 @@ export function buildMobileMePayload(email: string, sessionRole: UserRole): Mobi
         driverVerifiedTime: passenger.driverVerifiedTime,
       },
       passengers: [],
-      messages: store.chatMessages.filter((m) => m.routeId === routeId).slice(-100),
+      messages: chatMessages.filter((m) => m.routeId === routeId).slice(-100),
     };
   }
 
@@ -1182,8 +1282,12 @@ export async function runWithStoreLock<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-function persistedRecordKey(recordType: string, recordId: string): string {
-  return `${recordType}\0${recordId}`;
+function persistedRecordKey(institutionId: string, recordType: string, recordId: string): string {
+  return `${institutionId}\0${recordType}\0${recordId}`;
+}
+
+function persistedCollectionKey(institutionId: string, recordType: string): string {
+  return `${institutionId}\0${recordType}`;
 }
 
 function isPersistedCollection(value: string): value is PersistedCollection {
@@ -1240,36 +1344,42 @@ function restorePersistedCollection(collection: PersistedCollection, items: unkn
   }
 }
 
-function getPersistentRows(): Array<{
+interface PersistentRow {
+  institution_id: string;
   record_type: string;
   record_id: string;
   payload: unknown;
   updated_at: string;
-}> {
+}
+
+function getPersistentRows(): PersistentRow[] {
   const updatedAt = new Date().toISOString();
-  const rows: Array<{
-    record_type: string;
-    record_id: string;
-    payload: unknown;
-    updated_at: string;
-  }> = [{
+  const rows: PersistentRow[] = [{
+    institution_id: DEFAULT_INSTITUTION_ID,
     record_type: 'meta',
     record_id: 'default',
     payload: { initialized: true },
     updated_at: updatedAt,
-  }, {
-    record_type: 'institution',
-    record_id: store.institution.id,
-    payload: store.institution,
-    updated_at: updatedAt,
   }];
 
+  for (const institution of store.institutions) {
+    rows.push({
+      institution_id: institution.id,
+      record_type: 'institution',
+      record_id: institution.id,
+      payload: { ...institution, syncRevision: Number(institution.syncRevision || 0) },
+      updated_at: updatedAt,
+    });
+  }
+
   for (const [collection, getItems] of Object.entries(persistedCollections)) {
-    for (const item of getItems()) {
+    for (const item of getItems() as Array<{ id: string; tenantId?: string }>) {
+      const institutionId = normalizeTenantId(item.tenantId);
       rows.push({
+        institution_id: institutionId,
         record_type: collection,
         record_id: item.id,
-        payload: item,
+        payload: { ...item, tenantId: institutionId },
         updated_at: updatedAt,
       });
     }
@@ -1277,6 +1387,7 @@ function getPersistentRows(): Array<{
 
   for (const [email, cred] of store.adminCredentials.entries()) {
     rows.push({
+      institution_id: DEFAULT_INSTITUTION_ID,
       record_type: 'adminCredentials',
       record_id: email,
       payload: cred,
@@ -1288,6 +1399,7 @@ function getPersistentRows(): Array<{
   for (const [email, otp] of store.resetOtps.entries()) {
     if (otp.expiresAt > now) {
       rows.push({
+        institution_id: DEFAULT_INSTITUTION_ID,
         record_type: 'resetOtps',
         record_id: email,
         payload: otp,
@@ -1309,31 +1421,81 @@ async function persistStoreToSupabaseInternal(): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (!supabase) return;
 
+  const institutions = store.institutions.length > 0 ? store.institutions : [store.institution];
+  const { data: existingInstitutions, error: institutionLookupError } = await supabase
+    .from('institutions')
+    .select('id')
+    .in('id', institutions.map((institution) => institution.id));
+  if (institutionLookupError) throw institutionLookupError;
+  const existingInstitutionIds = new Set(
+    (existingInstitutions || []).map((institution) => String(institution.id))
+  );
+  for (const institution of institutions) {
+    const institutionData = {
+      name: institution.name,
+      type: institution.type,
+      email: institution.email,
+      phone: institution.phone,
+      address: institution.address,
+      campus_count: institution.campusCount,
+      morning_window: institution.morningWindow,
+      evening_window: institution.eveningWindow,
+      attendance_cutoff: institution.attendanceCutoff,
+      gps_polling_interval: institution.gpsPollingInterval,
+      setup_completed: institution.setupCompleted,
+      plan_name: institution.planName,
+      vehicle_limit: institution.vehicleLimit,
+      passenger_limit: institution.passengerLimit,
+      renewal_date: institution.renewalDate,
+      updated_at: new Date().toISOString(),
+    };
+    if (existingInstitutionIds.has(institution.id)) {
+      const { error } = await supabase
+        .from('institutions')
+        .update(institutionData)
+        .eq('id', institution.id);
+      if (error) throw error;
+    } else {
+      const { error } = await supabase.from('institutions').insert({
+        ...institutionData,
+        id: institution.id,
+        sync_revision: Number(institution.syncRevision || 0),
+      });
+      if (error) throw error;
+    }
+  }
+
   const rows = getPersistentRows();
   const changedRows = rows.filter(
-    (row) => persistedRecordPayloads.get(persistedRecordKey(row.record_type, row.record_id)) !== JSON.stringify(row.payload)
+    (row) =>
+      persistedRecordPayloads.get(
+        persistedRecordKey(row.institution_id, row.record_type, row.record_id)
+      ) !== JSON.stringify(row.payload)
   );
   if (changedRows.length > 0) {
     const { error: upsertError } = await supabase
       .from('routesync_records')
-      .upsert(changedRows, { onConflict: 'record_type,record_id' });
+      .upsert(changedRows, { onConflict: 'institution_id,record_type,record_id' });
     if (upsertError) throw upsertError;
   }
 
-  const currentIdsByType = new Map<string, Set<string>>();
+  const currentIdsByCollection = new Map<string, Set<string>>();
   for (const row of rows) {
-    const ids = currentIdsByType.get(row.record_type) || new Set<string>();
+    const key = persistedCollectionKey(row.institution_id, row.record_type);
+    const ids = currentIdsByCollection.get(key) || new Set<string>();
     ids.add(row.record_id);
-    currentIdsByType.set(row.record_type, ids);
+    currentIdsByCollection.set(key, ids);
   }
 
-  for (const [recordType, previousIds] of persistedRecordIds) {
-    const currentIds = currentIdsByType.get(recordType) || new Set<string>();
+  for (const [collectionKey, previousIds] of persistedRecordIds) {
+    const [institutionId, recordType] = collectionKey.split('\0');
+    const currentIds = currentIdsByCollection.get(collectionKey) || new Set<string>();
     const removedIds = [...previousIds].filter((id) => !currentIds.has(id));
     if (removedIds.length > 0) {
       const { error } = await supabase
         .from('routesync_records')
         .delete()
+        .eq('institution_id', institutionId)
         .eq('record_type', recordType)
         .in('record_id', removedIds);
       if (error) throw error;
@@ -1342,12 +1504,12 @@ async function persistStoreToSupabaseInternal(): Promise<void> {
 
   persistedRecordIds.clear();
   persistedRecordPayloads.clear();
-  for (const [recordType, ids] of currentIdsByType) {
-    persistedRecordIds.set(recordType, ids);
+  for (const [collectionKey, ids] of currentIdsByCollection) {
+    persistedRecordIds.set(collectionKey, ids);
   }
   for (const row of rows) {
     persistedRecordPayloads.set(
-      persistedRecordKey(row.record_type, row.record_id),
+      persistedRecordKey(row.institution_id, row.record_type, row.record_id),
       JSON.stringify(row.payload)
     );
   }
@@ -1370,7 +1532,7 @@ async function syncFromSupabaseIfConfiguredInternal(): Promise<void> {
   try {
     const { data: persistedRows, error: persistedError } = await supabase
       .from('routesync_records')
-      .select('record_type, record_id, payload')
+      .select('institution_id, record_type, record_id, payload')
       .limit(2000);
     if (!persistedError && Array.isArray(persistedRows)) {
       workspaceTableReady = true;
@@ -1380,36 +1542,54 @@ async function syncFromSupabaseIfConfiguredInternal(): Promise<void> {
         (row) => String((row as Record<string, unknown>).record_type || '') === 'meta'
       );
       const collectionRows = new Map<PersistedCollection, unknown[]>();
+      const restoredInstitutions = new Map<string, InstitutionConfig>();
       const restoredCredentials = new Map<string, AdminCredentialRecord>();
       const restoredOtps = new Map<string, { code: string; expiresAt: number }>();
       const now = Date.now();
       for (const row of persistedRows as Array<Record<string, unknown>>) {
         const recordType = String(row.record_type || '');
         const recordId = String(row.record_id || '');
-        if (row.payload !== undefined) {
+        const institutionId = normalizeTenantId(row.institution_id);
+        const payload = row.payload;
+        if (payload !== undefined) {
           persistedRecordPayloads.set(
-            persistedRecordKey(recordType, recordId),
-            JSON.stringify(row.payload)
+            persistedRecordKey(institutionId, recordType, recordId),
+            JSON.stringify(payload)
           );
         }
-        const ids = persistedRecordIds.get(recordType) || new Set<string>();
+        const collectionKey = persistedCollectionKey(institutionId, recordType);
+        const ids = persistedRecordIds.get(collectionKey) || new Set<string>();
         ids.add(recordId);
-        persistedRecordIds.set(recordType, ids);
+        persistedRecordIds.set(collectionKey, ids);
 
-        if (recordType === 'institution' && row.payload && typeof row.payload === 'object') {
-          store.institution = row.payload as InstitutionConfig;
-        } else if (recordType === 'adminCredentials' && row.payload && typeof row.payload === 'object') {
-          restoredCredentials.set(recordId, row.payload as AdminCredentialRecord);
-        } else if (recordType === 'resetOtps' && row.payload && typeof row.payload === 'object') {
-          const otp = row.payload as { code?: unknown; expiresAt?: unknown };
+        if (recordType === 'institution' && payload && typeof payload === 'object') {
+          const institution = {
+            ...(payload as InstitutionConfig),
+            syncRevision: Number((payload as InstitutionConfig).syncRevision || 0),
+          };
+          restoredInstitutions.set(institution.id, institution);
+        } else if (recordType === 'adminCredentials' && payload && typeof payload === 'object') {
+          restoredCredentials.set(recordId, payload as AdminCredentialRecord);
+        } else if (recordType === 'resetOtps' && payload && typeof payload === 'object') {
+          const otp = payload as { code?: unknown; expiresAt?: unknown };
           if (typeof otp.code === 'string' && typeof otp.expiresAt === 'number' && otp.expiresAt > now) {
             restoredOtps.set(recordId, { code: otp.code, expiresAt: otp.expiresAt });
           }
-        } else if (isPersistedCollection(recordType) && row.payload) {
+        } else if (isPersistedCollection(recordType) && payload) {
           const items = collectionRows.get(recordType) || [];
-          items.push(row.payload);
+          const item =
+            typeof payload === 'object' && payload !== null
+              ? { ...(payload as Record<string, unknown>), tenantId: institutionId }
+              : payload;
+          items.push(item);
           collectionRows.set(recordType, items);
         }
+      }
+
+      if (restoredInstitutions.size > 0) {
+        store.institutions = [...restoredInstitutions.values()];
+        store.institution =
+          restoredInstitutions.get(DEFAULT_INSTITUTION_ID) || store.institutions[0];
       }
 
       if (hasPersistedWorkspace) {
@@ -1428,6 +1608,25 @@ async function syncFromSupabaseIfConfiguredInternal(): Promise<void> {
       });
     }
 
+    const { data: institutionRevisions, error: institutionRevisionError } = await supabase
+      .from('institutions')
+      .select('id, sync_revision')
+      .limit(1000);
+    if (institutionRevisionError) {
+      console.error('Supabase institution revision sync warning:', {
+        code: institutionRevisionError.code,
+        message: institutionRevisionError.message,
+      });
+    } else {
+      for (const row of institutionRevisions || []) {
+        const institution = getInstitution(String(row.id));
+        const revision = Number(row.sync_revision);
+        if (institution && Number.isFinite(revision)) {
+          institution.syncRevision = revision;
+        }
+      }
+    }
+
     // 1. Pull real Auth users from Supabase Auth Admin API
     const { data: authData, error: authError } = await supabase.auth.admin.listUsers({ perPage: 100 });
     if (!authError && authData?.users?.length) {
@@ -1439,6 +1638,13 @@ async function syncFromSupabaseIfConfiguredInternal(): Promise<void> {
         const mappedRole = (typeof meta.role === 'string' ? meta.role : 'operations_staff') as UserRole;
         const mappedUser: AppUser = {
           id: existingIdx >= 0 ? store.users[existingIdx].id : `sb-${au.id.slice(0, 8)}`,
+          tenantId: normalizeTenantId(
+            typeof meta.institution_id === 'string'
+              ? meta.institution_id
+              : existingIdx >= 0
+                ? store.users[existingIdx].tenantId
+                : DEFAULT_INSTITUTION_ID
+          ),
           supabaseAuthId: au.id,
           name: typeof meta.name === 'string' && meta.name ? meta.name : email.split('@')[0],
           email,
@@ -1465,6 +1671,7 @@ async function syncFromSupabaseIfConfiguredInternal(): Promise<void> {
       if (sbVehicles.length > 0) {
         store.vehicles = sbVehicles.map((row: Record<string, unknown>) => ({
           id: String(row.id),
+          tenantId: normalizeTenantId(row.institution_id),
           registration: String(row.registration),
           model: String(row.model || 'Standard Bus'),
           type: (row.type as Vehicle['type']) || 'AC Bus',
@@ -1503,6 +1710,7 @@ async function syncFromSupabaseIfConfiguredInternal(): Promise<void> {
         const idx = store.users.findIndex((u) => u.email.toLowerCase() === email.toLowerCase());
         const item: AppUser = {
           id: String(row.id),
+          tenantId: normalizeTenantId(row.institution_id),
           supabaseAuthId: row.supabase_auth_id ? String(row.supabase_auth_id) : undefined,
           name: String(row.name || email),
           email,
@@ -1549,7 +1757,7 @@ export function startTelemetryLoop(): void {
         .channel('routesync-db-changes')
         .on('postgres_changes', { event: '*', schema: 'public' }, async () => {
           await syncFromSupabaseIfConfigured();
-          emitRealtime('workspace_update', buildWorkspacePayload('all'));
+          emitRealtime('workspace_update', buildWorkspacePayload());
         })
         .subscribe();
     } catch (err) {
@@ -1580,8 +1788,9 @@ export function startTelemetryLoop(): void {
 
     if (listeners.size > 0) {
       emitRealtime('telemetry_tick', {
-        analytics: computeAnalytics('all'),
-        vehicles: store.vehicles.map((v) => ({
+        institutionId: DEFAULT_INSTITUTION_ID,
+        analytics: computeAnalytics(DEFAULT_INSTITUTION_ID),
+        vehicles: scopedByInstitution(store.vehicles, DEFAULT_INSTITUTION_ID).map((v) => ({
           id: v.id,
           mapX: v.mapX,
           mapY: v.mapY,

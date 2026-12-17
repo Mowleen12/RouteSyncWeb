@@ -5,6 +5,7 @@ import type { AccountStatus, AppUser, UserRole } from '../../types/routesync';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: 'Super Admin',
+  institution_admin: 'Institution Admin',
   transport_admin: 'Transport Admin',
   operations_staff: 'Operations Staff',
   driver: 'Driver',
@@ -12,7 +13,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export function InstitutionSettingsPage() {
-  const { workspace, currentUser, navigate, apiFetch, refreshWorkspace, showToast } = useApp();
+  const { workspace, currentUser, navigate, apiFetch, refreshWorkspace, showToast, institutionId } = useApp();
 
   // User management state
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
@@ -90,8 +91,12 @@ export function InstitutionSettingsPage() {
     return true;
   });
 
-  const canManageUsers = currentUser?.role === 'super_admin' || currentUser?.role === 'transport_admin';
+  const canManageUsers =
+    currentUser?.role === 'super_admin' ||
+    currentUser?.role === 'institution_admin' ||
+    currentUser?.role === 'transport_admin';
   const isSuperAdmin = currentUser?.role === 'super_admin';
+  const isInstitutionAdmin = currentUser?.role === 'institution_admin';
 
   async function handleSyncSupabase() {
     setSyncingSupabase(true);
@@ -132,6 +137,7 @@ export function InstitutionSettingsPage() {
           phone: newPhone,
           externalId: newExternalId || undefined,
           password: newPassword || undefined,
+          institutionId: institutionId || undefined,
         }),
       });
       await refreshWorkspace();
@@ -404,6 +410,7 @@ export function InstitutionSettingsPage() {
               [
                 { key: 'all', label: `All (${users.length})` },
                 { key: 'super_admin', label: 'Super Admin' },
+                { key: 'institution_admin', label: 'Institution Admin' },
                 { key: 'transport_admin', label: 'Transport Admin' },
                 { key: 'operations_staff', label: 'Operations Staff' },
                 { key: 'driver', label: 'Drivers' },
@@ -508,7 +515,7 @@ export function InstitutionSettingsPage() {
                           </button>
                         </>
                       )}
-                      {isSuperAdmin && user.id !== currentUser?.id && (
+                      {(isSuperAdmin || isInstitutionAdmin) && user.id !== currentUser?.id && (
                         <button
                           type="button"
                           onClick={() => setDeletingUser(user)}
@@ -786,6 +793,9 @@ export function InstitutionSettingsPage() {
                   className="px-3 py-2 rounded-md border border-border-grey text-body-sm bg-pure-white"
                 >
                   {isSuperAdmin && <option value="super_admin">Super Admin</option>}
+                  {(isSuperAdmin || isInstitutionAdmin) && (
+                    <option value="institution_admin">Institution Admin</option>
+                  )}
                   <option value="transport_admin">Transport Admin</option>
                   <option value="operations_staff">Operations Staff</option>
                   <option value="driver">Driver</option>
@@ -876,6 +886,9 @@ export function InstitutionSettingsPage() {
                 className="px-3 py-2 rounded-md border border-border-grey text-body-sm bg-pure-white"
               >
                 {isSuperAdmin && <option value="super_admin">Super Admin</option>}
+                {(isSuperAdmin || isInstitutionAdmin) && (
+                  <option value="institution_admin">Institution Admin</option>
+                )}
                 <option value="transport_admin">Transport Admin</option>
                 <option value="operations_staff">Operations Staff</option>
                 <option value="driver">Driver</option>

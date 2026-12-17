@@ -5,18 +5,24 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import {
+  DEFAULT_INSTITUTION_ID,
   addActivity,
   addAudit,
   buildMobileMePayload,
   buildWorkspacePayload,
+  bumpInstitutionRevision,
   computeAnalytics,
   emitRealtime,
+  getInstitution,
+  getInstitutionRevision,
   getSupabaseStatus,
   getWorkspaceStorageErrorCode,
   hashPassword,
   isWorkspaceStorageReady,
+  normalizeTenantId,
   persistStoreToSupabase,
   runWithStoreLock,
+  scopedByInstitution,
   startTelemetryLoop,
   store,
   subscribeRealtime,
@@ -38,7 +44,7 @@ import {
   rewriteOlaUrlsToProxy,
   withOlaApiKey,
 } from './src/server/olamaps.ts';
-import type { AppUser, ChatMessage, Driver, Passenger, UserRole, Vehicle } from './src/types/routesync.ts';
+import type { AppUser, ChatMessage, Driver, InstitutionConfig, Passenger, UserRole, Vehicle } from './src/types/routesync.ts';
 
 dotenv.config();
 
@@ -56,6 +62,7 @@ interface SessionPayload {
   email: string;
   name: string;
   role: UserRole;
+  institutionId: string;
   exp: number;
 }
 
@@ -100,8 +107,22 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   if (!session) {
     return res.status(401).json({ error: 'Session expired or invalid' });
   }
+  session.institutionId = normalizeTenantId(session.institutionId);
   req.session = session;
   next();
+}
+
+function requireInstitution(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!req.session?.institutionId) {
+    return res.status(403).json({ error: 'No institution is linked to this account.' });
+  }
+  next();
+}
+
+function sessionInstitution(req: AuthedRequest): string {
+  const requested =
+    req.session?.role === 'super_admin' ? cleanStr(req.query.institutionId, 80) : '';
+  return requested || req.session?.institutionId || DEFAULT_INSTITUTION_ID;
 }
 
 function requireRoles(allowed: UserRole[]) {
@@ -177,7 +198,14 @@ export async function createApp(): Promise<Express> {
           }
 
           void persistStoreToSupabase().then(
-            () => sendJson(body),
+            async () => {
+              try {
+                await bumpInstitutionRevision(sessionInstitution(req as AuthedRequest));
+              } catch (error: unknown) {
+                console.error('Sync revision bump error:', error);
+              }
+              sendJson(body);
+            },
             (error: unknown) => {
               console.error('Supabase workspace persistence error:', error);
               if (!res.headersSent) {
@@ -279,6 +307,7 @@ export async function createApp(): Promise<Express> {
         }
       : {
           id: `usr-${Date.now()}`,
+          tenantId: DEFAULT_INSTITUTION_ID,
           ...(supabaseAuthId ? { supabaseAuthId } : {}),
           name,
           email,
@@ -297,6 +326,7 @@ export async function createApp(): Promise<Express> {
       try {
         await supabase.from('app_users').upsert({
           id: user.id,
+          institution_id: normalizeTenantId(user.tenantId),
           supabase_auth_id: user.supabaseAuthId || null,
           name: user.name,
           email: user.email,
@@ -313,7 +343,7 @@ export async function createApp(): Promise<Express> {
     }
 
     addAudit(name, 'Claimed initial Super Admin access', store.institution.name, 'Workspace Setup');
-    const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role });
+    const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role, institutionId: normalizeTenantId(user.tenantId) });
     res.json({ token, user });
   });
 
@@ -340,6 +370,7 @@ export async function createApp(): Promise<Express> {
             email: matched.email,
             name: matched.name,
             role: matched.role,
+            institutionId: normalizeTenantId(matched.tenantId),
           });
           addAudit(matched.name, 'Signed in via admin passcode', store.institution.name);
           return res.json({ token, user: matched });
@@ -358,6 +389,7 @@ export async function createApp(): Promise<Express> {
           if (!appUser) {
             appUser = {
               id: `sb-${data.user.id.slice(0, 8)}`,
+              tenantId: normalizeTenantId(meta.institution_id),
               supabaseAuthId: data.user.id,
               name: typeof meta.name === 'string' ? meta.name : email.split('@')[0],
               email,
@@ -382,6 +414,7 @@ export async function createApp(): Promise<Express> {
             email: appUser.email,
             name: appUser.name,
             role: appUser.role,
+            institutionId: normalizeTenantId(appUser.tenantId),
           });
           addAudit(appUser.name, 'Signed in via Supabase Auth', store.institution.name);
           return res.json({ token, user: appUser });
@@ -402,6 +435,7 @@ export async function createApp(): Promise<Express> {
       }
       const userObj: AppUser = appUser || {
         id: `usr-${Date.now()}`,
+        tenantId: DEFAULT_INSTITUTION_ID,
         name: cred.name,
         email: cred.email,
         role: cred.role,
@@ -418,6 +452,7 @@ export async function createApp(): Promise<Express> {
         email: userObj.email,
         name: userObj.name,
         role: userObj.role,
+        institutionId: normalizeTenantId(userObj.tenantId),
       });
       addAudit(userObj.name, 'Verified admin session', store.institution.name);
       return res.json({ token, user: userObj });
@@ -433,7 +468,7 @@ export async function createApp(): Promise<Express> {
   });
 
   // Register Institution or Accept Invitation
-  app.post('/api/auth/register', async (req, res) => {
+  app.post('/api/auth/register', async (req: AuthedRequest, res) => {
     const mode = req.body?.mode === 'invite' ? 'invite' : 'register';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     if (password.length < 8) {
@@ -479,6 +514,7 @@ export async function createApp(): Promise<Express> {
       if (!user) {
         user = {
           id: `usr-${Date.now()}`,
+          tenantId: DEFAULT_INSTITUTION_ID,
           name: 'Vikram Mehta',
           email,
           role: 'transport_admin',
@@ -498,6 +534,7 @@ export async function createApp(): Promise<Express> {
         try {
           await supabase.from('app_users').upsert({
             id: user.id,
+            institution_id: normalizeTenantId(user.tenantId),
             supabase_auth_id: user.supabaseAuthId || null,
             name: user.name,
             email: user.email,
@@ -512,7 +549,7 @@ export async function createApp(): Promise<Express> {
           console.error('Supabase app_users upsert warning:', err);
         }
       }
-      const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role });
+      const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role, institutionId: normalizeTenantId(user.tenantId) });
       addAudit(user.name, 'Accepted administrator invitation', store.institution.name);
       return res.json({ token, user });
     }
@@ -527,6 +564,11 @@ export async function createApp(): Promise<Express> {
     if (!email || !email.includes('@')) {
       return res.status(400).json({ error: 'A valid official email address is required.' });
     }
+    if (store.users.some((user) => user.email.toLowerCase() === email)) {
+      return res.status(409).json({ error: 'An account already exists for this email address.' });
+    }
+
+    const institutionId = `inst-${crypto.randomUUID()}`;
 
     let supabaseAuthId: string | undefined;
     if (supabase) {
@@ -535,7 +577,13 @@ export async function createApp(): Promise<Express> {
           email,
           password,
           email_confirm: true,
-          user_metadata: { name: 'Super Admin', role: 'super_admin', campus_scope: 'All Campuses', phone },
+          user_metadata: {
+            name: 'Super Admin',
+            role: 'super_admin',
+            campus_scope: 'All Campuses',
+            phone,
+            institution_id: institutionId,
+          },
         });
         if (error) {
           return res.status(409).json({ error: error.message || 'Could not register administrator in Supabase Auth.' });
@@ -546,16 +594,58 @@ export async function createApp(): Promise<Express> {
       }
     }
 
-    store.institution = {
-      ...store.institution,
-      name: instName || store.institution.name,
+    const institution: InstitutionConfig = {
+      id: institutionId,
+      tenantId: institutionId,
+      name: instName || 'New Institution',
       type: instType || 'University',
       email,
       phone,
       address,
       campusCount,
+      morningWindow: '06:30 AM – 09:30 AM',
+      eveningWindow: '03:30 PM – 06:45 PM',
+      attendanceCutoff: '30 minutes before trip start',
+      gpsPollingInterval: 'Every 5 seconds',
       setupCompleted: false,
+      planName: 'Enterprise Campus',
+      vehicleLimit: 75,
+      passengerLimit: 5000,
+      renewalDate: '01 Apr 2027',
+      syncRevision: 0,
     };
+    if (supabase && store.supabaseTablesReady) {
+      try {
+        const { error } = await supabase.from('institutions').insert({
+          id: institution.id,
+          name: institution.name,
+          type: institution.type,
+          email: institution.email,
+          phone: institution.phone,
+          address: institution.address,
+          campus_count: institution.campusCount,
+          morning_window: institution.morningWindow,
+          evening_window: institution.eveningWindow,
+          attendance_cutoff: institution.attendanceCutoff,
+          gps_polling_interval: institution.gpsPollingInterval,
+          setup_completed: institution.setupCompleted,
+          plan_name: institution.planName,
+          vehicle_limit: institution.vehicleLimit,
+          passenger_limit: institution.passengerLimit,
+          renewal_date: institution.renewalDate,
+          sync_revision: institution.syncRevision,
+        });
+        if (error) throw error;
+      } catch (error) {
+        if (supabaseAuthId) {
+          const { error: cleanupError } = await supabase.auth.admin.deleteUser(supabaseAuthId);
+          if (cleanupError) console.error('Supabase Auth cleanup warning:', cleanupError);
+        }
+        console.error('Supabase institution creation error:', error);
+        return res.status(500).json({ error: 'Could not create the institution workspace.' });
+      }
+    }
+    store.institutions.push(institution);
 
     const { hash, salt } = hashPassword(password);
     store.adminCredentials.set(email, {
@@ -566,36 +656,27 @@ export async function createApp(): Promise<Express> {
       salt,
     });
 
-    const existingUser = store.users.find((u) => u.email.toLowerCase() === email);
-    const user: AppUser = existingUser
-      ? {
-          ...existingUser,
-          ...(supabaseAuthId ? { supabaseAuthId } : {}),
-          role: 'super_admin',
-          status: 'Active',
-          phone,
-          lastActiveAt: 'Online now',
-        }
-      : {
-          id: `usr-${Date.now()}`,
-          ...(supabaseAuthId ? { supabaseAuthId } : {}),
-          name: 'Super Admin',
-          email,
-          role: 'super_admin',
-          status: 'Active',
-          campusScope: 'All Campuses',
-          phone,
-          externalId: 'SU-ADM-001',
-          lastActiveAt: 'Online now',
-          createdAt: new Date().toISOString().slice(0, 10),
-        };
-    if (!existingUser) store.users.unshift(user);
-    else Object.assign(existingUser, user);
+    const user: AppUser = {
+      id: `usr-${crypto.randomUUID()}`,
+      tenantId: institutionId,
+      ...(supabaseAuthId ? { supabaseAuthId } : {}),
+      name: 'Super Admin',
+      email,
+      role: 'super_admin',
+      status: 'Active',
+      campusScope: 'All Campuses',
+      phone,
+      externalId: '',
+      lastActiveAt: 'Online now',
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    store.users.unshift(user);
 
     if (supabase && store.supabaseTablesReady) {
       try {
         await supabase.from('app_users').upsert({
           id: user.id,
+          institution_id: normalizeTenantId(user.tenantId),
           supabase_auth_id: user.supabaseAuthId || null,
           name: user.name,
           email: user.email,
@@ -611,9 +692,18 @@ export async function createApp(): Promise<Express> {
       }
     }
 
-    const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role });
-    addAudit(user.name, 'Registered institution workspace', instName);
-    res.json({ token, user, institution: store.institution });
+    const session = {
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      institutionId,
+    };
+    req.session = { ...session, exp: Date.now() + 1000 * 60 * 60 * 12 };
+    const token = signToken(session);
+    addAudit(user.name, 'Registered institution workspace', instName, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
+    res.json({ token, user, institution });
   });
 
   // Forgot & Reset Password
@@ -654,7 +744,7 @@ export async function createApp(): Promise<Express> {
       return res.status(403).json({ error: 'This account has been suspended.' });
     }
     store.resetOtps.delete(email);
-    const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role });
+    const token = signToken({ userId: user.id, email: user.email, name: user.name, role: user.role, institutionId: normalizeTenantId(user.tenantId) });
     res.json({ token, user });
   });
 
@@ -727,7 +817,7 @@ export async function createApp(): Promise<Express> {
     };
 
     sendEvent('connected', {
-      analytics: computeAnalytics('all'),
+      analytics: computeAnalytics(sessionInstitution(req)),
       supabase: getSupabaseStatus(),
     });
 
@@ -738,33 +828,66 @@ export async function createApp(): Promise<Express> {
   });
 
   // Workspace & Analytics
-  app.get('/api/workspace', requireAuth, async (req, res) => {
+  app.get('/api/workspace', requireAuth, requireInstitution, async (req: AuthedRequest, res) => {
     await syncFromSupabaseIfConfigured();
+    const institutionId = sessionInstitution(req);
+    const revision = getInstitutionRevision(institutionId);
+    const requested = Number(req.query.revision);
+    if (Number.isFinite(requested) && requested === revision) {
+      return res.json({ revision, changed: false });
+    }
     const campus = cleanStr(req.query.campus || 'all', 40) || 'all';
-    res.json(buildWorkspacePayload(campus));
+    res.json({
+      revision,
+      changed: true,
+      data: buildWorkspacePayload(institutionId, campus),
+    });
   });
 
   // Mobile app contract: the website is the source of truth; the app reads outcomes here.
-  app.get('/api/mobile/me', requireAuth, async (req: AuthedRequest, res) => {
+  app.get('/api/mobile/me', requireAuth, requireInstitution, async (req: AuthedRequest, res) => {
     await syncFromSupabaseIfConfigured();
-    const payload = buildMobileMePayload(req.session!.email, req.session!.role);
+    const institutionId = sessionInstitution(req);
+    const payload = buildMobileMePayload(req.session!.email, req.session!.role, institutionId);
     if (!payload) {
       return res.status(404).json({
         error: 'No passenger or driver profile is linked to this account email.',
       });
     }
-    res.json(payload);
+    res.json({ ...payload, revision: getInstitutionRevision(institutionId) });
   });
 
-  app.get('/api/mobile/messages', requireAuth, (req: AuthedRequest, res) => {
+  app.get('/api/mobile/sync', requireAuth, requireInstitution, async (req: AuthedRequest, res) => {
+    await syncFromSupabaseIfConfigured();
+    const institutionId = sessionInstitution(req);
+    const revision = getInstitutionRevision(institutionId);
+    const requested = Number(req.query.revision);
+    if (Number.isFinite(requested) && requested === revision) {
+      return res.json({ revision, changed: false });
+    }
+    const profile = buildMobileMePayload(req.session!.email, req.session!.role, institutionId);
+    if (!profile) {
+      return res.status(404).json({
+        error: 'No passenger or driver profile is linked to this account email.',
+      });
+    }
+    res.json({
+      revision,
+      changed: true,
+      profile: { ...profile, revision },
+    });
+  });
+
+  app.get('/api/mobile/messages', requireAuth, requireInstitution, (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
     const routeId = cleanStr(req.query.routeId, 80);
-    const messages = routeId
-      ? store.chatMessages.filter((m) => m.routeId === routeId)
-      : store.chatMessages;
+    const scoped = scopedByInstitution(store.chatMessages, institutionId);
+    const messages = routeId ? scoped.filter((m) => m.routeId === routeId) : scoped;
     res.json({ messages: messages.slice(-100) });
   });
 
-  app.post('/api/mobile/messages', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/mobile/messages', requireAuth, requireInstitution, (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
     const routeId = cleanStr(req.body?.routeId, 80);
     const text = cleanStr(req.body?.text, 1000);
     if (!routeId || !text) {
@@ -772,6 +895,7 @@ export async function createApp(): Promise<Express> {
     }
     const message: ChatMessage = {
       id: crypto.randomUUID(),
+      tenantId: institutionId,
       routeId,
       senderEmail: req.session!.email,
       senderName: req.session!.name,
@@ -786,11 +910,13 @@ export async function createApp(): Promise<Express> {
     res.status(201).json({ message });
   });
 
-  app.get('/api/analytics', requireAuth, async (req, res) => {
+  app.get('/api/analytics', requireAuth, requireInstitution, async (req: AuthedRequest, res) => {
     await syncFromSupabaseIfConfigured();
+    const institutionId = sessionInstitution(req);
     const campus = cleanStr(req.query.campus || 'all', 40) || 'all';
     res.json({
-      analytics: computeAnalytics(campus),
+      analytics: computeAnalytics(institutionId, campus),
+      revision: getInstitutionRevision(institutionId),
       supabase: getSupabaseStatus(),
     });
   });
@@ -908,32 +1034,36 @@ export async function createApp(): Promise<Express> {
     res.json(result);
   });
 
-  app.post('/api/supabase/sync', requireAuth, requireRoles(['super_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
+  app.post('/api/supabase/sync', requireAuth, requireInstitution, requireRoles(['super_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
     const supabase = getSupabaseAdmin();
     if (!supabase) {
       return res.status(400).json({
         error: 'Supabase environment variables (SUPABASE_URL and SUPABASE_SECRET_KEY) are not configured in Settings -> Secrets.',
       });
     }
+    const institutionId = sessionInstitution(req);
     await syncFromSupabaseIfConfigured();
-    addAudit(req.session!.name, 'Synchronized Supabase database', getSupabaseConfig().urlHost || 'Supabase');
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Synchronized Supabase database', getSupabaseConfig().urlHost || 'Supabase', 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.json({
       supabase: getSupabaseStatus(),
-      usersCount: store.users.length,
-      vehiclesCount: store.vehicles.length,
+      usersCount: scopedByInstitution(store.users, institutionId).length,
+      vehiclesCount: scopedByInstitution(store.vehicles, institutionId).length,
     });
   });
 
   // User Account Management (Supabase Auth Admin + app_users)
-  app.get('/api/users', requireAuth, async (req, res) => {
+  app.get('/api/users', requireAuth, requireInstitution, async (req: AuthedRequest, res) => {
     await syncFromSupabaseIfConfigured();
+    const institutionId = sessionInstitution(req);
     const role = cleanStr(req.query.role || 'all', 40);
-    const list = role && role !== 'all' ? store.users.filter((u) => u.role === role) : store.users;
+    const scoped = scopedByInstitution(store.users, institutionId);
+    const list = role && role !== 'all' ? scoped.filter((u) => u.role === role) : scoped;
     res.json({ users: list, supabase: getSupabaseStatus() });
   });
 
-  app.post('/api/users', requireAuth, requireRoles(['super_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
+  app.post('/api/users', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
     const name = cleanStr(req.body?.name, 100);
     const email = cleanStr(req.body?.email, 120).toLowerCase();
     const role = cleanStr(req.body?.role || 'operations_staff', 40) as UserRole;
@@ -957,7 +1087,7 @@ export async function createApp(): Promise<Express> {
           email,
           password: password.length >= 8 ? password : crypto.randomBytes(16).toString('hex'),
           email_confirm: password.length >= 8,
-          user_metadata: { name, role, campus_scope: campusScope, phone, external_id: externalId },
+          user_metadata: { name, role, campus_scope: campusScope, phone, external_id: externalId, institution_id: institutionId },
         });
         if (error) {
           return res.status(400).json({ error: error.message });
@@ -973,6 +1103,7 @@ export async function createApp(): Promise<Express> {
 
     const newUser: AppUser = {
       id: `usr-${Date.now()}`,
+      tenantId: institutionId,
       supabaseAuthId,
       name,
       email,
@@ -988,6 +1119,7 @@ export async function createApp(): Promise<Express> {
     if (supabase && store.supabaseTablesReady) {
       await supabase.from('app_users').upsert({
         id: newUser.id,
+        institution_id: institutionId,
         supabase_auth_id: supabaseAuthId || null,
         name: newUser.name,
         email: newUser.email,
@@ -1001,14 +1133,15 @@ export async function createApp(): Promise<Express> {
     }
 
     store.users.unshift(newUser);
-    addActivity('person_add', 'lime', `User account created · ${name}`, `${role.replace('_', ' ')} · ${campusScope}`);
-    addAudit(req.session!.name, 'Created user account', `${name} (${role})`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addActivity('person_add', 'lime', `User account created · ${name}`, `${role.replace('_', ' ')} · ${campusScope}`, institutionId);
+    addAudit(req.session!.name, 'Created user account', `${name} (${role})`, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.status(201).json({ user: newUser });
   });
 
-  app.patch('/api/users/:id', requireAuth, requireRoles(['super_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
-    const target = store.users.find((u) => u.id === req.params.id);
+  app.patch('/api/users/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const target = scopedByInstitution(store.users, institutionId).find((u) => u.id === req.params.id);
     if (!target) return res.status(404).json({ error: 'User not found' });
 
     if (req.body?.name) target.name = cleanStr(req.body.name, 100);
@@ -1051,15 +1184,17 @@ export async function createApp(): Promise<Express> {
       }
     }
 
-    addAudit(req.session!.name, 'Updated user account', `${target.name} -> ${target.role} (${target.status})`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Updated user account', `${target.name} -> ${target.role} (${target.status})`, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.json({ user: target });
   });
 
-  app.delete('/api/users/:id', requireAuth, requireRoles(['super_admin']), async (req: AuthedRequest, res) => {
-    const idx = store.users.findIndex((u) => u.id === req.params.id);
-    if (idx < 0) return res.status(404).json({ error: 'User not found' });
-    const [removed] = store.users.splice(idx, 1);
+  app.delete('/api/users/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin']), async (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const removed = scopedByInstitution(store.users, institutionId).find((u) => u.id === req.params.id);
+    const idx = removed ? store.users.indexOf(removed) : -1;
+    if (idx < 0 || !removed) return res.status(404).json({ error: 'User not found' });
+    store.users.splice(idx, 1);
 
     const supabase = getSupabaseAdmin();
     if (supabase && removed.supabaseAuthId) {
@@ -1077,13 +1212,14 @@ export async function createApp(): Promise<Express> {
       }
     }
 
-    addAudit(req.session!.name, 'Deleted user account', removed.email);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Deleted user account', removed.email, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.json({ deleted: true });
   });
 
   // Vehicles
-  app.post('/api/vehicles', requireAuth, requireRoles(['super_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
+  app.post('/api/vehicles', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
     const registration = cleanStr(req.body?.registration, 40).toUpperCase();
     const model = cleanStr(req.body?.model, 80);
     if (!registration || !model) {
@@ -1094,6 +1230,7 @@ export async function createApp(): Promise<Express> {
 
     const newVehicle: Vehicle = {
       id: `veh-${Date.now()}`,
+      tenantId: institutionId,
       registration,
       model,
       type: (cleanStr(req.body?.type || 'AC Bus', 30) as Vehicle['type']) || 'AC Bus',
@@ -1126,6 +1263,7 @@ export async function createApp(): Promise<Express> {
       try {
         await supabase.from('vehicles').insert({
           id: newVehicle.id,
+          institution_id: institutionId,
           registration: newVehicle.registration,
           model: newVehicle.model,
           type: newVehicle.type,
@@ -1143,14 +1281,15 @@ export async function createApp(): Promise<Express> {
     }
 
     store.vehicles.unshift(newVehicle);
-    addActivity('directions_bus', 'lime', `Vehicle added · ${registration}`, `${model} · ${newVehicle.capacity} seats`);
-    addAudit(req.session!.name, 'Added vehicle', registration);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addActivity('directions_bus', 'lime', `Vehicle added · ${registration}`, `${model} · ${newVehicle.capacity} seats`, institutionId);
+    addAudit(req.session!.name, 'Added vehicle', registration, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.status(201).json({ vehicle: newVehicle });
   });
 
-  app.patch('/api/vehicles/:id', requireAuth, requireRoles(['super_admin', 'transport_admin']), async (req: AuthedRequest, res) => {
-    const v = store.vehicles.find((item) => item.id === req.params.id);
+  app.patch('/api/vehicles/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const v = scopedByInstitution(store.vehicles, institutionId).find((item) => item.id === req.params.id);
     if (!v) return res.status(404).json({ error: 'Vehicle not found' });
 
     if (req.body?.registration) v.registration = cleanStr(req.body.registration, 40).toUpperCase();
@@ -1167,13 +1306,14 @@ export async function createApp(): Promise<Express> {
       v.campusId = v.campusName.includes('18') ? 'noida' : 'gn';
     }
 
-    addAudit(req.session!.name, 'Updated vehicle', v.registration);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Updated vehicle', v.registration, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.json({ vehicle: v });
   });
 
-  app.post('/api/vehicles/:id/maintenance', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
-    const v = store.vehicles.find((item) => item.id === req.params.id);
+  app.post('/api/vehicles/:id/maintenance', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const v = scopedByInstitution(store.vehicles, institutionId).find((item) => item.id === req.params.id);
     if (!v) return res.status(404).json({ error: 'Vehicle not found' });
     const title = cleanStr(req.body?.title, 120);
     const subtitle = cleanStr(req.body?.subtitle || 'Sharda Fleet Workshop', 160);
@@ -1181,15 +1321,16 @@ export async function createApp(): Promise<Express> {
     const status = req.body?.status === 'Completed' ? 'Completed' : 'Scheduled';
     if (!title) return res.status(400).json({ error: 'Service title is required' });
 
-    const record = { id: `mnt-${Date.now()}`, vehicleId: v.id, title, subtitle, dateLabel, status: status as 'Scheduled' | 'Completed' };
+    const record = { id: `mnt-${Date.now()}`, tenantId: institutionId, vehicleId: v.id, title, subtitle, dateLabel, status: status as 'Scheduled' | 'Completed' };
     store.maintenanceRecords.unshift(record);
-    addAudit(req.session!.name, 'Logged maintenance record', `${v.registration}: ${title}`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Logged maintenance record', `${v.registration}: ${title}`, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.status(201).json({ record });
   });
 
   // Drivers
-  app.post('/api/drivers', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+  app.post('/api/drivers', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
     const name = cleanStr(req.body?.name, 100);
     const phone = cleanStr(req.body?.phone, 40);
     const licenceNumber = cleanStr(req.body?.licenceNumber || 'UP-1620200012345', 40);
@@ -1197,6 +1338,7 @@ export async function createApp(): Promise<Express> {
 
     const drv: Driver = {
       id: `drv-${Date.now()}`,
+      tenantId: institutionId,
       name,
       employeeId: cleanStr(req.body?.employeeId || `RS-DRV-${Math.floor(200 + Math.random() * 799)}`, 30),
       phone,
@@ -1217,19 +1359,20 @@ export async function createApp(): Promise<Express> {
       incidents30d: 0,
     };
     store.drivers.unshift(drv);
-    addAudit(req.session!.name, 'Added driver', drv.name);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Added driver', drv.name, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.status(201).json({ driver: drv });
   });
 
-  app.post('/api/drivers/assign', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+  app.post('/api/drivers/assign', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
     const driverId = cleanStr(req.body?.driverId, 60);
     const vehicleId = cleanStr(req.body?.vehicleId, 60);
     const routeId = cleanStr(req.body?.routeId, 60);
 
-    const drv = store.drivers.find((d) => d.id === driverId);
-    const veh = store.vehicles.find((v) => v.id === vehicleId);
-    const rte = store.routes.find((r) => r.id === routeId);
+    const drv = scopedByInstitution(store.drivers, institutionId).find((d) => d.id === driverId);
+    const veh = scopedByInstitution(store.vehicles, institutionId).find((v) => v.id === vehicleId);
+    const rte = scopedByInstitution(store.routes, institutionId).find((r) => r.id === routeId);
     if (!drv || !veh || !rte) {
       return res.status(400).json({ error: 'Driver, vehicle, and route must all be selected.' });
     }
@@ -1252,31 +1395,52 @@ export async function createApp(): Promise<Express> {
     rte.vehicleReg = veh.registration;
     rte.driverName = drv.name;
 
-    addActivity('badge', 'lime', `Driver assigned · ${drv.name}`, `${veh.registration} on ${rte.name}`);
-    addAudit(req.session!.name, 'Assigned driver to vehicle & route', `${drv.name} -> ${veh.registration}`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addActivity('badge', 'lime', `Driver assigned · ${drv.name}`, `${veh.registration} on ${rte.name}`, institutionId);
+    addAudit(req.session!.name, 'Assigned driver to vehicle & route', `${drv.name} -> ${veh.registration}`, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.json({ driver: drv, vehicle: veh });
   });
 
-  app.patch('/api/drivers/:id', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
-    const drv = store.drivers.find((d) => d.id === req.params.id);
+  app.patch('/api/drivers/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const drv = scopedByInstitution(store.drivers, institutionId).find((d) => d.id === req.params.id);
     if (!drv) return res.status(404).json({ error: 'Driver not found' });
     if (req.body?.phone) drv.phone = cleanStr(req.body.phone, 40);
     if (req.body?.licenceExpiry) drv.licenceExpiry = cleanStr(req.body.licenceExpiry, 30);
     if (req.body?.address) drv.address = cleanStr(req.body.address, 160);
     if (req.body?.availability) drv.availability = cleanStr(req.body.availability, 60);
-    addAudit(req.session!.name, 'Updated driver profile', drv.name);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Updated driver profile', drv.name, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.json({ driver: drv });
   });
 
+  app.delete('/api/drivers/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const drv = scopedByInstitution(store.drivers, institutionId).find((d) => d.id === req.params.id);
+    const idx = drv ? store.drivers.indexOf(drv) : -1;
+    if (idx < 0 || !drv) return res.status(404).json({ error: 'Driver not found' });
+    store.drivers.splice(idx, 1);
+    for (const vehicle of scopedByInstitution(store.vehicles, institutionId)) {
+      if (vehicle.driverId === drv.id) {
+        vehicle.driverId = null;
+        vehicle.driverName = 'Unassigned';
+        vehicle.driverPhone = '';
+      }
+    }
+    addAudit(req.session!.name, 'Deleted driver', drv.name, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
+    res.json({ deleted: true });
+  });
+
   // Routes & Stops
-  app.post('/api/routes', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+  app.post('/api/routes', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
     const name = cleanStr(req.body?.name, 120);
     if (!name) return res.status(400).json({ error: 'Route name is required.' });
     const newRoute = {
       id: `r-${Date.now()}`,
-      code: `R-${String(store.routes.length + 10).padStart(2, '0')}`,
+      tenantId: institutionId,
+      code: `R-${String(scopedByInstitution(store.routes, institutionId).length + 10).padStart(2, '0')}`,
       name,
       campusId: 'gn',
       vehicleReg: cleanStr(req.body?.vehicleReg || 'UP 16 AT 1190', 40),
@@ -1290,52 +1454,87 @@ export async function createApp(): Promise<Express> {
       onTimePct: 97,
     };
     store.routes.unshift(newRoute);
-    addActivity('route', 'lime', `New route published · ${newRoute.code}`, name);
-    addAudit(req.session!.name, 'Created route', `${newRoute.code} ${name}`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addActivity('route', 'lime', `New route published · ${newRoute.code}`, name, institutionId);
+    addAudit(req.session!.name, 'Created route', `${newRoute.code} ${name}`, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.status(201).json({ route: newRoute });
   });
 
-  app.post('/api/stops', requireAuth, requireRoles(['super_admin', 'transport_admin', 'operations_staff']), (req: AuthedRequest, res) => {
+  app.patch('/api/routes/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const route = scopedByInstitution(store.routes, institutionId).find((r) => r.id === req.params.id);
+    if (!route) return res.status(404).json({ error: 'Route not found' });
+    if (req.body?.name) route.name = cleanStr(req.body.name, 120);
+    if (req.body?.vehicleReg) route.vehicleReg = cleanStr(req.body.vehicleReg, 40);
+    if (req.body?.driverName) route.driverName = cleanStr(req.body.driverName, 80);
+    if (req.body?.distanceKm !== undefined) route.distanceKm = Number(req.body.distanceKm) || route.distanceKm;
+    if (req.body?.durationMin !== undefined) route.durationMin = Number(req.body.durationMin) || route.durationMin;
+    if (req.body?.status && ['Active', 'Draft', 'Paused'].includes(req.body.status)) route.status = req.body.status;
+    addAudit(req.session!.name, 'Updated route', `${route.code} ${route.name}`, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
+    res.json({ route });
+  });
+
+  app.delete('/api/routes/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const route = scopedByInstitution(store.routes, institutionId).find((r) => r.id === req.params.id);
+    const idx = route ? store.routes.indexOf(route) : -1;
+    if (idx < 0 || !route) return res.status(404).json({ error: 'Route not found' });
+    store.routes.splice(idx, 1);
+    store.stops = store.stops.filter((s) => s.routeId !== route.id);
+    addAudit(req.session!.name, 'Deleted route', `${route.code} ${route.name}`, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
+    res.json({ deleted: true });
+  });
+
+  app.post('/api/stops', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin', 'operations_staff']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
     const name = cleanStr(req.body?.name, 100);
     if (!name) return res.status(400).json({ error: 'Stop name is required.' });
     const newStop = {
       id: `stp-${Date.now()}`,
+      tenantId: institutionId,
       routeId: cleanStr(req.body?.routeId || 'r1', 60),
       name,
       coordinates: cleanStr(req.body?.coordinates || '28.5410° N, 77.3620° E', 60),
       designation: (req.body?.designation === 'Drop-off' ? 'Drop-off' : 'Pickup') as 'Pickup' | 'Drop-off',
       estArrival: cleanStr(req.body?.estArrival || '08:10 AM', 20),
       passengerCount: Number(req.body?.passengerCount || 8),
-      orderIndex: store.stops.length + 1,
+      orderIndex: scopedByInstitution(store.stops, institutionId).length + 1,
       mapX: 320,
       mapY: 230,
     };
     store.stops.push(newStop);
-    addAudit(req.session!.name, 'Added transit stop', name);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Added transit stop', name, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.status(201).json({ stop: newStop });
   });
 
-  app.delete('/api/stops/:id', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
-    const idx = store.stops.findIndex((s) => s.id === req.params.id);
-    if (idx < 0) return res.status(404).json({ error: 'Stop not found' });
-    const [removed] = store.stops.splice(idx, 1);
-    addAudit(req.session!.name, 'Removed stop', removed.name);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+  app.delete('/api/stops/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const institutionId = sessionInstitution(req);
+    const stop = scopedByInstitution(store.stops, institutionId).find((s) => s.id === req.params.id);
+    const idx = stop ? store.stops.indexOf(stop) : -1;
+    if (idx < 0 || !stop) return res.status(404).json({ error: 'Stop not found' });
+    store.stops.splice(idx, 1);
+    addAudit(req.session!.name, 'Removed stop', stop.name, 'Admin Console', institutionId);
+    emitRealtime('workspace_update', buildWorkspacePayload(institutionId));
     res.json({ deleted: true });
   });
 
   // Passengers & Attendance
-  app.post('/api/passengers', requireAuth, requireRoles(['super_admin', 'transport_admin', 'operations_staff']), (req: AuthedRequest, res) => {
+  app.post('/api/passengers', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin', 'operations_staff']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
     const name = cleanStr(req.body?.name, 100);
-    const institutionId = cleanStr(req.body?.institutionId || `SU-2026-${Math.floor(1000 + Math.random() * 8999)}`, 40);
-    if (!name) return res.status(400).json({ error: 'Passenger name is required' });
-    const route = store.routes.find((r) => r.id === req.body?.routeId) || store.routes[0];
+    const studentId = cleanStr(req.body?.institutionId || `SU-2026-${Math.floor(1000 + Math.random() * 8999)}`, 40);
+    if (!name) return res.status(400).json({ error: 'Passenger name is required.' });
+    const tenantRoutes = scopedByInstitution(store.routes, tenantId);
+    const route = tenantRoutes.find((r) => r.id === req.body?.routeId) || tenantRoutes[0];
+    if (!route) return res.status(409).json({ error: 'Create a route before adding passengers.' });
     const p: Passenger = {
       id: `pas-${Date.now()}`,
+      tenantId,
       name,
-      institutionId,
+      institutionId: studentId,
       role: (cleanStr(req.body?.role || 'Student', 20) as Passenger['role']) || 'Student',
       department: cleanStr(req.body?.department || 'Engineering', 80),
       phone: cleanStr(req.body?.phone || '+91 98710 00000', 40),
@@ -1352,13 +1551,51 @@ export async function createApp(): Promise<Express> {
       driverVerifiedTime: '—',
     };
     store.passengers.unshift(p);
-    addActivity('person_add', 'neutral', `Passenger added · ${name}`, `${p.role} assigned to ${route.name}`);
-    addAudit(req.session!.name, 'Added passenger', `${name} (${institutionId})`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addActivity('person_add', 'neutral', `Passenger added · ${name}`, `${p.role} assigned to ${route.name}`, tenantId);
+    addAudit(req.session!.name, 'Added passenger', `${name} (${studentId})`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.status(201).json({ passenger: p });
   });
 
-  app.post('/api/passengers/bulk-import', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+  app.patch('/api/passengers/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin', 'operations_staff']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const passenger = scopedByInstitution(store.passengers, tenantId).find((p) => p.id === req.params.id);
+    if (!passenger) return res.status(404).json({ error: 'Passenger not found' });
+    if (req.body?.name) passenger.name = cleanStr(req.body.name, 100);
+    if (req.body?.role && ['Student', 'Faculty', 'Employee'].includes(req.body.role)) passenger.role = req.body.role;
+    if (req.body?.department) passenger.department = cleanStr(req.body.department, 80);
+    if (req.body?.phone) passenger.phone = cleanStr(req.body.phone, 40);
+    if (req.body?.email) passenger.email = cleanStr(req.body.email, 120);
+    if (req.body?.pickupStop) passenger.pickupStop = cleanStr(req.body.pickupStop, 80);
+    if (req.body?.status && ['Active', 'Inactive'].includes(req.body.status)) passenger.status = req.body.status;
+    if (req.body?.institutionId) passenger.institutionId = cleanStr(req.body.institutionId, 40);
+    if (req.body?.routeId) {
+      const route = scopedByInstitution(store.routes, tenantId).find((r) => r.id === req.body.routeId);
+      if (!route) return res.status(400).json({ error: 'Route not found for this institution.' });
+      passenger.routeId = route.id;
+      passenger.routeName = route.name;
+      passenger.vehicleReg = route.vehicleReg;
+      passenger.campusId = route.campusId;
+    }
+    addAudit(req.session!.name, 'Updated passenger', `${passenger.name} (${passenger.institutionId})`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
+    res.json({ passenger });
+  });
+
+  app.delete('/api/passengers/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const passenger = scopedByInstitution(store.passengers, tenantId).find((p) => p.id === req.params.id);
+    const idx = passenger ? store.passengers.indexOf(passenger) : -1;
+    if (idx < 0 || !passenger) return res.status(404).json({ error: 'Passenger not found' });
+    store.passengers.splice(idx, 1);
+    addAudit(req.session!.name, 'Deleted passenger', `${passenger.name} (${passenger.institutionId})`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
+    res.json({ deleted: true });
+  });
+
+  app.post('/api/passengers/bulk-import', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const defaultRoute = scopedByInstitution(store.routes, tenantId)[0];
     const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
     const imported: Passenger[] = [];
     for (const r of rows.slice(0, 50)) {
@@ -1366,13 +1603,14 @@ export async function createApp(): Promise<Express> {
       if (!name) continue;
       const p: Passenger = {
         id: `pas-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+        tenantId,
         name,
         institutionId: cleanStr(r?.institutionId || `SU-CSV-${Math.floor(1000 + Math.random() * 8999)}`, 40),
         role: (cleanStr(r?.role || 'Student', 20) as Passenger['role']) || 'Student',
         department: cleanStr(r?.department || 'Imported Roster', 80),
         phone: cleanStr(r?.phone || '+91 98700 11223', 40),
         email: cleanStr(r?.email || '', 120),
-        routeId: 'r1',
+        routeId: defaultRoute?.id || 'r1',
         routeName: cleanStr(r?.routeName || 'Sector 18 – University Campus', 100),
         pickupStop: cleanStr(r?.pickupStop || 'Botanical Garden', 80),
         vehicleReg: 'DL 3C AB 1234',
@@ -1386,20 +1624,21 @@ export async function createApp(): Promise<Express> {
       store.passengers.unshift(p);
       imported.push(p);
     }
-    addActivity('upload_file', 'lime', `Bulk CSV import completed`, `${imported.length} passenger records added`);
-    addAudit(req.session!.name, 'Bulk imported passengers', `${imported.length} records`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addActivity('upload_file', 'lime', `Bulk CSV import completed`, `${imported.length} passenger records added`, tenantId);
+    addAudit(req.session!.name, 'Bulk imported passengers', `${imported.length} records`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.json({ importedCount: imported.length });
   });
 
-  app.post('/api/passengers/assign-route', requireAuth, requireRoles(['super_admin', 'transport_admin', 'operations_staff']), (req: AuthedRequest, res) => {
+  app.post('/api/passengers/assign-route', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin', 'operations_staff']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
     const ids = Array.isArray(req.body?.passengerIds) ? (req.body.passengerIds as string[]) : [];
-    const route = store.routes.find((r) => r.id === req.body?.routeId);
+    const route = scopedByInstitution(store.routes, tenantId).find((r) => r.id === req.body?.routeId);
     const stopName = cleanStr(req.body?.pickupStop || '', 80);
     if (!route || ids.length === 0) {
       return res.status(400).json({ error: 'Select passengers and a target route.' });
     }
-    for (const p of store.passengers) {
+    for (const p of scopedByInstitution(store.passengers, tenantId)) {
       if (ids.includes(p.id)) {
         p.routeId = route.id;
         p.routeName = route.name;
@@ -1407,18 +1646,19 @@ export async function createApp(): Promise<Express> {
         if (stopName) p.pickupStop = stopName;
       }
     }
-    addAudit(req.session!.name, 'Updated route assignment', `${ids.length} passenger(s) -> ${route.name}`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Updated route assignment', `${ids.length} passenger(s) -> ${route.name}`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.json({ updatedCount: ids.length });
   });
 
-  app.patch('/api/attendance/:passengerId', requireAuth, (req: AuthedRequest, res) => {
-    const p = store.passengers.find((item) => item.id === req.params.passengerId);
+  app.patch('/api/attendance/:passengerId', requireAuth, requireInstitution, (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const p = scopedByInstitution(store.passengers, tenantId).find((item) => item.id === req.params.passengerId);
     if (!p) return res.status(404).json({ error: 'Passenger not found' });
     const role = req.session!.role;
-    const isAdmin = role === 'super_admin' || role === 'transport_admin' || role === 'operations_staff';
+    const isAdmin = role === 'super_admin' || role === 'institution_admin' || role === 'transport_admin' || role === 'operations_staff';
     const isSelf = role === 'passenger' && p.email.toLowerCase() === req.session!.email.toLowerCase();
-    const assignedDriver = role === 'driver' && store.drivers.some(
+    const assignedDriver = role === 'driver' && scopedByInstitution(store.drivers, tenantId).some(
       (driver) =>
         driver.email.toLowerCase() === req.session!.email.toLowerCase() &&
         driver.routeId === p.routeId
@@ -1452,19 +1692,23 @@ export async function createApp(): Promise<Express> {
       p.selfReportedStatus = req.body.selfReportedStatus;
     }
     if (req.body?.driverVerifiedStatus) {
-      addAudit(req.session!.name, 'Updated boarding verification', `${p.name} -> ${p.driverVerifiedStatus}`);
+      addAudit(req.session!.name, 'Updated boarding verification', `${p.name} -> ${p.driverVerifiedStatus}`, 'Admin Console', tenantId);
     } else if (req.body?.selfReportedStatus) {
-      addAudit(req.session!.name, 'Updated self-reported attendance', `${p.name} -> ${p.selfReportedStatus}`);
+      addAudit(req.session!.name, 'Updated self-reported attendance', `${p.name} -> ${p.selfReportedStatus}`, 'Admin Console', tenantId);
     }
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.json({ passenger: p });
   });
 
   // Schedules
-  app.post('/api/schedules', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
-    const route = store.routes.find((r) => r.id === req.body?.routeId) || store.routes[0];
+  app.post('/api/schedules', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const tenantRoutes = scopedByInstitution(store.routes, tenantId);
+    const route = tenantRoutes.find((r) => r.id === req.body?.routeId) || tenantRoutes[0];
+    if (!route) return res.status(409).json({ error: 'Create a route before adding schedules.' });
     const sched = {
       id: `sch-${Date.now()}`,
+      tenantId,
       routeId: route.id,
       routeName: route.name,
       shift: (req.body?.shift === 'Evening Drop-off' ? 'Evening Drop-off' : 'Morning Pickup') as 'Morning Pickup' | 'Evening Drop-off',
@@ -1479,6 +1723,7 @@ export async function createApp(): Promise<Express> {
     if (req.body?.notifyPassengers) {
       store.notifications.unshift({
         id: `not-${Date.now()}`,
+        tenantId,
         title: `Schedule Updated · ${route.code}`,
         audience: `Route: ${route.name}`,
         message: `${sched.shift} updated to ${sched.departureTime} (${sched.operatingDays}).`,
@@ -1486,13 +1731,39 @@ export async function createApp(): Promise<Express> {
         sentAt: `05 Dec 2026 · ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`,
       });
     }
-    addAudit(req.session!.name, 'Created schedule', `${route.name} (${sched.departureTime})`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Created schedule', `${route.name} (${sched.departureTime})`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.status(201).json({ schedule: sched });
   });
 
+  app.patch('/api/schedules/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const sched = scopedByInstitution(store.schedules, tenantId).find((s) => s.id === req.params.id);
+    if (!sched) return res.status(404).json({ error: 'Schedule not found' });
+    if (req.body?.shift && ['Morning Pickup', 'Evening Drop-off'].includes(req.body.shift)) sched.shift = req.body.shift;
+    if (req.body?.departureTime) sched.departureTime = cleanStr(req.body.departureTime, 20);
+    if (req.body?.estArrival) sched.estArrival = cleanStr(req.body.estArrival, 20);
+    if (req.body?.operatingDays) sched.operatingDays = cleanStr(req.body.operatingDays, 40);
+    if (req.body?.status && ['Active', 'Paused'].includes(req.body.status)) sched.status = req.body.status;
+    addAudit(req.session!.name, 'Updated schedule', `${sched.routeName} (${sched.departureTime})`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
+    res.json({ schedule: sched });
+  });
+
+  app.delete('/api/schedules/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const sched = scopedByInstitution(store.schedules, tenantId).find((s) => s.id === req.params.id);
+    const idx = sched ? store.schedules.indexOf(sched) : -1;
+    if (idx < 0 || !sched) return res.status(404).json({ error: 'Schedule not found' });
+    store.schedules.splice(idx, 1);
+    addAudit(req.session!.name, 'Deleted schedule', `${sched.routeName} (${sched.departureTime})`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
+    res.json({ deleted: true });
+  });
+
   // Notifications
-  app.post('/api/notifications', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/notifications', requireAuth, requireInstitution, (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
     const title = cleanStr(req.body?.title, 120);
     const audience = cleanStr(req.body?.audience || 'All Passengers (2,140)', 120);
     const message = cleanStr(req.body?.message, 500);
@@ -1501,6 +1772,7 @@ export async function createApp(): Promise<Express> {
     }
     const item = {
       id: `not-${Date.now()}`,
+      tenantId,
       title,
       audience,
       message,
@@ -1508,23 +1780,35 @@ export async function createApp(): Promise<Express> {
       sentAt: `05 Dec 2026 · ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`,
     };
     store.notifications.unshift(item);
-    addActivity('notifications', 'neutral', `Announcement sent · ${title}`, `Target: ${audience}`);
-    addAudit(req.session!.name, 'Sent broadcast notification', `${title} -> ${audience}`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addActivity('notifications', 'neutral', `Announcement sent · ${title}`, `Target: ${audience}`, tenantId);
+    addAudit(req.session!.name, 'Sent broadcast notification', `${title} -> ${audience}`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.status(201).json({ notification: item });
   });
 
-  app.post('/api/mobile/driver/trip/start', requireAuth, requireRoles(['driver']), (req: AuthedRequest, res) => {
-    const driver = store.drivers.find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
+  app.delete('/api/notifications/:id', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const item = scopedByInstitution(store.notifications, tenantId).find((n) => n.id === req.params.id);
+    const idx = item ? store.notifications.indexOf(item) : -1;
+    if (idx < 0 || !item) return res.status(404).json({ error: 'Notification not found' });
+    store.notifications.splice(idx, 1);
+    addAudit(req.session!.name, 'Deleted broadcast notification', item.title, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
+    res.json({ deleted: true });
+  });
+
+  app.post('/api/mobile/driver/trip/start', requireAuth, requireInstitution, requireRoles(['driver']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const driver = scopedByInstitution(store.drivers, tenantId).find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
     if (!driver?.routeId || !driver.vehicleId) {
       return res.status(409).json({ error: 'Assign this driver a route and vehicle before starting a trip.' });
     }
-    const route = store.routes.find((item) => item.id === driver.routeId);
-    const vehicle = store.vehicles.find((item) => item.id === driver.vehicleId);
+    const route = scopedByInstitution(store.routes, tenantId).find((item) => item.id === driver.routeId);
+    const vehicle = scopedByInstitution(store.vehicles, tenantId).find((item) => item.id === driver.vehicleId);
     if (!route || !vehicle) {
       return res.status(409).json({ error: 'The assigned route or vehicle is no longer available.' });
     }
-    const existingTrip = store.trips.find(
+    const existingTrip = scopedByInstitution(store.trips, tenantId).find(
       (trip) => trip.routeId === route.id && (trip.status === 'On Route' || trip.status === 'Delayed')
     );
     if (existingTrip && existingTrip.driverName !== driver.name) {
@@ -1535,6 +1819,7 @@ export async function createApp(): Promise<Express> {
     const timeLabel = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     const trip = existingTrip || {
       id: `trp-${crypto.randomUUID()}`,
+      tenantId,
       tripCode: `TRP-${now.getFullYear()}-${String(now.getTime()).slice(-3)}`,
       routeId: route.id,
       routeName: route.name,
@@ -1543,7 +1828,7 @@ export async function createApp(): Promise<Express> {
       dateLabel: now.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) + ` · ${timeLabel}`,
       timingLabel: `${timeLabel} – Ongoing`,
       distanceKm: route.distanceKm,
-      boardedCount: store.passengers.filter(
+      boardedCount: scopedByInstitution(store.passengers, tenantId).filter(
         (passenger) => passenger.routeId === route.id && passenger.driverVerifiedStatus === 'Boarded'
       ).length,
       capacity: vehicle.capacity,
@@ -1558,24 +1843,25 @@ export async function createApp(): Promise<Express> {
     vehicle.tripTiming = `${timeLabel} · Ongoing`;
     vehicle.gpsStatusText = 'Awaiting GPS update';
     driver.status = 'On Route';
-    addAudit(driver.name, 'Started trip', route.name);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(driver.name, 'Started trip', route.name, 'Mobile App', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.json({ trip });
   });
 
-  app.post('/api/mobile/driver/trip/complete', requireAuth, requireRoles(['driver']), (req: AuthedRequest, res) => {
-    const driver = store.drivers.find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
+  app.post('/api/mobile/driver/trip/complete', requireAuth, requireInstitution, requireRoles(['driver']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const driver = scopedByInstitution(store.drivers, tenantId).find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
     if (!driver?.routeId || !driver.vehicleId) {
       return res.status(409).json({ error: 'No route and vehicle are assigned to this driver.' });
     }
-    const trip = store.trips.find(
+    const trip = scopedByInstitution(store.trips, tenantId).find(
       (item) =>
         item.routeId === driver.routeId &&
         item.driverName === driver.name &&
         (item.status === 'On Route' || item.status === 'Delayed')
     );
     if (!trip) return res.status(409).json({ error: 'There is no active trip to complete.' });
-    const vehicle = store.vehicles.find((item) => item.id === driver.vehicleId);
+    const vehicle = scopedByInstitution(store.vehicles, tenantId).find((item) => item.id === driver.vehicleId);
     const timeLabel = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     trip.status = 'Completed';
     trip.progressPct = 100;
@@ -1588,15 +1874,16 @@ export async function createApp(): Promise<Express> {
     }
     driver.status = 'Standby';
     const note = cleanStr(req.body?.note, 500);
-    addAudit(driver.name, 'Completed trip', note ? `${trip.routeName} · ${note}` : trip.routeName);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(driver.name, 'Completed trip', note ? `${trip.routeName} · ${note}` : trip.routeName, 'Mobile App', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.json({ trip });
   });
 
-  app.post('/api/mobile/driver/location', requireAuth, requireRoles(['driver']), (req: AuthedRequest, res) => {
-    const driver = store.drivers.find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
+  app.post('/api/mobile/driver/location', requireAuth, requireInstitution, requireRoles(['driver']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const driver = scopedByInstitution(store.drivers, tenantId).find((item) => item.email.toLowerCase() === req.session!.email.toLowerCase());
     const vehicle = driver?.vehicleId
-      ? store.vehicles.find((item) => item.id === driver.vehicleId)
+      ? scopedByInstitution(store.vehicles, tenantId).find((item) => item.id === driver.vehicleId)
       : undefined;
     const latitude = req.body?.latitude;
     const longitude = req.body?.longitude;
@@ -1615,7 +1902,7 @@ export async function createApp(): Promise<Express> {
     ) {
       return res.status(400).json({ error: 'A valid GPS latitude and longitude are required.' });
     }
-    const activeTrip = store.trips.some(
+    const activeTrip = scopedByInstitution(store.trips, tenantId).some(
       (trip) =>
         trip.routeId === driver.routeId &&
         trip.driverName === driver.name &&
@@ -1629,49 +1916,124 @@ export async function createApp(): Promise<Express> {
     vehicle.currentLocation = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
     vehicle.gpsStatusText = 'Active · now';
     store.gpsSyncSecondsAgo = 0;
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.json({ updated: true });
   });
 
   // Complaints
-  app.patch('/api/complaints/:id', requireAuth, (req: AuthedRequest, res) => {
-    const cmp = store.complaints.find((c) => c.id === req.params.id);
+  app.patch('/api/complaints/:id', requireAuth, requireInstitution, (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const cmp = scopedByInstitution(store.complaints, tenantId).find((c) => c.id === req.params.id);
     if (!cmp) return res.status(404).json({ error: 'Complaint not found' });
     if (req.body?.assignedStaff) cmp.assignedStaff = cleanStr(req.body.assignedStaff, 100);
     if (typeof req.body?.resolutionNotes === 'string') cmp.resolutionNotes = cleanStr(req.body.resolutionNotes, 500);
     if (req.body?.status) cmp.status = cleanStr(req.body.status, 30) as any;
-    addAudit(req.session!.name, 'Updated complaint workflow', `${cmp.ticketCode} -> ${cmp.status}`);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    addAudit(req.session!.name, 'Updated complaint workflow', `${cmp.ticketCode} -> ${cmp.status}`, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.json({ complaint: cmp });
   });
 
-  // Institution & Campuses
-  app.patch('/api/institution', requireAuth, requireRoles(['super_admin', 'transport_admin']), (req: AuthedRequest, res) => {
-    const b = req.body || {};
-    if (b.name) store.institution.name = cleanStr(b.name, 120);
-    if (b.type) store.institution.type = cleanStr(b.type, 40) as any;
-    if (b.email) store.institution.email = cleanStr(b.email, 120);
-    if (b.phone) store.institution.phone = cleanStr(b.phone, 40);
-    if (b.address) store.institution.address = cleanStr(b.address, 240);
-    if (b.morningWindow) store.institution.morningWindow = cleanStr(b.morningWindow, 60);
-    if (b.eveningWindow) store.institution.eveningWindow = cleanStr(b.eveningWindow, 60);
-    if (b.attendanceCutoff) store.institution.attendanceCutoff = cleanStr(b.attendanceCutoff, 80);
-    if (b.gpsPollingInterval) store.institution.gpsPollingInterval = cleanStr(b.gpsPollingInterval, 60);
-    if (typeof b.setupCompleted === 'boolean') store.institution.setupCompleted = b.setupCompleted;
-    addAudit(req.session!.name, 'Updated institution configuration', store.institution.name);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
-    res.json({ institution: store.institution });
+  // Platform institutions
+  app.get('/api/institutions', requireAuth, (_req, res) => {
+    res.json({
+      institutions: store.institutions.map(({ id, name, type, address }) => ({ id, name, type, address })),
+    });
   });
 
-  app.post('/api/campuses', requireAuth, requireRoles(['super_admin']), (req: AuthedRequest, res) => {
+  app.post('/api/institutions', requireAuth, requireRoles(['super_admin']), (req: AuthedRequest, res) => {
+    const name = cleanStr(req.body?.name, 120);
+    if (!name) return res.status(400).json({ error: 'Institution name is required.' });
+    const requestedId = cleanStr(req.body?.id, 80);
+    const id = requestedId || `inst-${Date.now()}`;
+    if (store.institutions.some((institution) => institution.id === id)) {
+      return res.status(409).json({ error: 'An institution with this ID already exists.' });
+    }
+    const institution: InstitutionConfig = {
+      id,
+      tenantId: id,
+      name,
+      type: ['University', 'College', 'School', 'Corporate Office'].includes(req.body?.type) ? req.body.type : 'University',
+      email: cleanStr(req.body?.email || '', 120),
+      phone: cleanStr(req.body?.phone || '', 40),
+      address: cleanStr(req.body?.address || '', 240),
+      campusCount: 0,
+      morningWindow: cleanStr(req.body?.morningWindow || '06:30 AM - 09:30 AM', 60),
+      eveningWindow: cleanStr(req.body?.eveningWindow || '03:30 PM - 06:45 PM', 60),
+      attendanceCutoff: cleanStr(req.body?.attendanceCutoff || '30 minutes before trip start', 80),
+      gpsPollingInterval: cleanStr(req.body?.gpsPollingInterval || 'Every 5 seconds', 60),
+      setupCompleted: true,
+      planName: cleanStr(req.body?.planName || 'Enterprise Campus', 80),
+      vehicleLimit: 75,
+      passengerLimit: 5000,
+      renewalDate: cleanStr(req.body?.renewalDate || '01 Apr 2027', 40),
+      syncRevision: 0,
+    };
+    store.institutions.push(institution);
+    addAudit(req.session!.name, 'Created institution', institution.name, 'Admin Console', id);
+    emitRealtime('workspace_update', buildWorkspacePayload(id));
+    req.query.institutionId = id;
+    res.status(201).json({ institution });
+  });
+
+  app.patch('/api/institutions/:id', requireAuth, requireRoles(['super_admin', 'institution_admin']), (req: AuthedRequest, res) => {
+    const target = store.institutions.find((institution) => institution.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'Institution not found' });
+    const sessionInstitutionId = sessionInstitution(req);
+    if (req.session!.role !== 'super_admin' && target.id !== sessionInstitutionId) {
+      return res.status(404).json({ error: 'Institution not found' });
+    }
+    const b = req.body || {};
+    if (b.name) target.name = cleanStr(b.name, 120);
+    if (b.type && ['University', 'College', 'School', 'Corporate Office'].includes(b.type)) target.type = b.type;
+    if (b.email) target.email = cleanStr(b.email, 120);
+    if (b.phone) target.phone = cleanStr(b.phone, 40);
+    if (b.address) target.address = cleanStr(b.address, 240);
+    if (b.morningWindow) target.morningWindow = cleanStr(b.morningWindow, 60);
+    if (b.eveningWindow) target.eveningWindow = cleanStr(b.eveningWindow, 60);
+    if (b.attendanceCutoff) target.attendanceCutoff = cleanStr(b.attendanceCutoff, 80);
+    if (b.gpsPollingInterval) target.gpsPollingInterval = cleanStr(b.gpsPollingInterval, 60);
+    if (typeof b.setupCompleted === 'boolean') target.setupCompleted = b.setupCompleted;
+    if (b.planName) target.planName = cleanStr(b.planName, 80);
+    if (Number.isFinite(Number(b.vehicleLimit))) target.vehicleLimit = Math.max(0, Math.floor(Number(b.vehicleLimit)));
+    if (Number.isFinite(Number(b.passengerLimit))) target.passengerLimit = Math.max(0, Math.floor(Number(b.passengerLimit)));
+    if (b.renewalDate) target.renewalDate = cleanStr(b.renewalDate, 40);
+    if (req.session!.role === 'super_admin') req.query.institutionId = target.id;
+    addAudit(req.session!.name, 'Updated institution', target.name, 'Admin Console', target.id);
+    emitRealtime('workspace_update', buildWorkspacePayload(target.id));
+    res.json({ institution: target });
+  });
+
+  // Institution & Campuses
+  app.patch('/api/institution', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin', 'transport_admin']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const institution = getInstitution(tenantId) ?? store.institution;
+    const b = req.body || {};
+    if (b.name) institution.name = cleanStr(b.name, 120);
+    if (b.type) institution.type = cleanStr(b.type, 40) as any;
+    if (b.email) institution.email = cleanStr(b.email, 120);
+    if (b.phone) institution.phone = cleanStr(b.phone, 40);
+    if (b.address) institution.address = cleanStr(b.address, 240);
+    if (b.morningWindow) institution.morningWindow = cleanStr(b.morningWindow, 60);
+    if (b.eveningWindow) institution.eveningWindow = cleanStr(b.eveningWindow, 60);
+    if (b.attendanceCutoff) institution.attendanceCutoff = cleanStr(b.attendanceCutoff, 80);
+    if (b.gpsPollingInterval) institution.gpsPollingInterval = cleanStr(b.gpsPollingInterval, 60);
+    if (typeof b.setupCompleted === 'boolean') institution.setupCompleted = b.setupCompleted;
+    addAudit(req.session!.name, 'Updated institution configuration', institution.name, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
+    res.json({ institution });
+  });
+
+  app.post('/api/campuses', requireAuth, requireInstitution, requireRoles(['super_admin', 'institution_admin']), (req: AuthedRequest, res) => {
+    const tenantId = sessionInstitution(req);
+    const institution = getInstitution(tenantId) ?? store.institution;
     const name = cleanStr(req.body?.name, 100);
     const subtitle = cleanStr(req.body?.subtitle || 'New Transit Hub · 0 Vehicles', 120);
     if (!name) return res.status(400).json({ error: 'Campus name is required' });
-    const campus = { id: `cmp-${Date.now()}`, name, subtitle, vehicleCount: 0, isPrimary: false };
+    const campus = { id: `cmp-${Date.now()}`, tenantId, name, subtitle, vehicleCount: 0, isPrimary: false };
     store.campuses.push(campus);
-    store.institution.campusCount = store.campuses.length;
-    addAudit(req.session!.name, 'Added campus hub', name);
-    emitRealtime('workspace_update', buildWorkspacePayload('all'));
+    institution.campusCount = scopedByInstitution(store.campuses, tenantId).length;
+    addAudit(req.session!.name, 'Added campus hub', name, 'Admin Console', tenantId);
+    emitRealtime('workspace_update', buildWorkspacePayload(tenantId));
     res.status(201).json({ campus });
   });
 

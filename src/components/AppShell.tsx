@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import type { UserRole } from '../types/routesync';
 
@@ -29,6 +29,8 @@ function formatRoleLabel(role?: UserRole): string {
   switch (role) {
     case 'super_admin':
       return 'Super Admin';
+    case 'institution_admin':
+      return 'Institution Admin';
     case 'transport_admin':
       return 'Transport Admin';
     case 'operations_staff':
@@ -48,6 +50,8 @@ export function AppShell({ title, parentBreadcrumb, headerActions, children }: A
     navigate,
     currentUser,
     workspace,
+    institutionId,
+    setInstitutionId,
     campusFilter,
     setCampusFilter,
     globalSearch,
@@ -55,11 +59,31 @@ export function AppShell({ title, parentBreadcrumb, headerActions, children }: A
     logout,
     toasts,
     dismissToast,
+    apiFetch,
   } = useApp();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [institutions, setInstitutions] = useState<Array<{ id: string; name: string }>>([]);
+
+  useEffect(() => {
+    if (currentUser?.role !== 'super_admin') {
+      setInstitutions([]);
+      return;
+    }
+    let cancelled = false;
+    apiFetch<{ institutions: Array<{ id: string; name: string }> }>('/api/institutions')
+      .then((data) => {
+        if (!cancelled) setInstitutions(data.institutions || []);
+      })
+      .catch(() => {
+        if (!cancelled) setInstitutions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.role, apiFetch]);
 
   const openComplaintsCount = workspace?.analytics.openComplaintsCount ?? 3;
   const unreadNotifsCount = workspace?.notifications.length ?? 3;
@@ -330,6 +354,30 @@ export function AppShell({ title, parentBreadcrumb, headerActions, children }: A
 
           <div className="flex items-center gap-3">
             {headerActions}
+
+            {/* Institution Switcher (super_admin only) */}
+            {currentUser?.role === 'super_admin' && institutions.length > 0 && (
+              <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-md border border-border-grey bg-pure-white">
+                <span className="material-symbols-outlined text-base text-graphite" aria-hidden="true">
+                  domain
+                </span>
+                <select
+                  aria-label="Select institution"
+                  value={institutionId || ''}
+                  onChange={(e) => {
+                    if (e.target.value) setInstitutionId(e.target.value);
+                  }}
+                  className="bg-transparent border-0 p-0 pr-5 font-label text-label-md text-graphite focus:ring-0 focus:outline-none cursor-pointer max-w-[14rem]"
+                >
+                  {!institutionId && <option value="">Select institution</option>}
+                  {institutions.map((institution) => (
+                    <option key={institution.id} value={institution.id}>
+                      {institution.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Campus Switcher */}
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-md border border-border-grey bg-warm-ivory">

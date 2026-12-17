@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AppShell } from '../../components/AppShell';
 import { useApp } from '../../context/AppContext';
+import type { ScheduleItem } from '../../types/routesync';
 
 export function ScheduleDashboardPage() {
   const { workspace, apiFetch, refreshWorkspace, showToast } = useApp();
@@ -17,6 +18,15 @@ export function ScheduleDashboardPage() {
     estArrival: '08:28 AM',
     operatingDays: 'Mon – Sat',
     notifyPassengers: true,
+  });
+  const [editingSchedule, setEditingSchedule] = useState<ScheduleItem | null>(null);
+  const [deletingSchedule, setDeletingSchedule] = useState<ScheduleItem | null>(null);
+  const [editForm, setEditForm] = useState({
+    shift: 'Morning Pickup' as 'Morning Pickup' | 'Evening Drop-off',
+    departureTime: '',
+    estArrival: '',
+    operatingDays: '',
+    status: 'Active' as 'Active' | 'Paused',
   });
 
   const filtered = useMemo(() => {
@@ -37,6 +47,51 @@ export function ScheduleDashboardPage() {
       setModalOpen(false);
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to create schedule');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEditSchedule = (sched: ScheduleItem) => {
+    setEditingSchedule(sched);
+    setEditForm({
+      shift: sched.shift,
+      departureTime: sched.departureTime,
+      estArrival: sched.estArrival,
+      operatingDays: sched.operatingDays,
+      status: sched.status,
+    });
+  };
+
+  const handleSaveScheduleEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSchedule) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/schedules/${editingSchedule.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(editForm),
+      });
+      await refreshWorkspace();
+      showToast('success', `Updated schedule for ${editingSchedule.routeName}`);
+      setEditingSchedule(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to update schedule');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteSchedule = async () => {
+    if (!deletingSchedule) return;
+    setSaving(true);
+    try {
+      await apiFetch(`/api/schedules/${deletingSchedule.id}`, { method: 'DELETE' });
+      await refreshWorkspace();
+      showToast('success', `Deleted schedule for ${deletingSchedule.routeName}`);
+      setDeletingSchedule(null);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to delete schedule');
     } finally {
       setSaving(false);
     }
@@ -107,6 +162,7 @@ export function ScheduleDashboardPage() {
                   Operating Days
                 </th>
                 <th className="px-4 py-3 font-label text-label-md text-sage-text">Status</th>
+                <th className="px-4 py-3 font-label text-label-md text-sage-text text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-grey text-body-sm">
@@ -126,6 +182,24 @@ export function ScheduleDashboardPage() {
                     <span className="px-2.5 py-0.5 rounded-full bg-success-surface text-success-text font-label text-label-sm">
                       {s.status}
                     </span>
+                  </td>
+                  <td className="px-4 py-3.5 text-right">
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditSchedule(s)}
+                        className="px-2.5 py-1 rounded-sm border border-border-grey bg-pure-white font-label text-label-sm text-graphite hover:bg-light-sage cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingSchedule(s)}
+                        className="px-2.5 py-1 rounded-sm bg-coral-surface text-coral-text font-label text-label-sm hover:opacity-85 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -218,6 +292,70 @@ export function ScheduleDashboardPage() {
               {saving ? 'Saving...' : 'Save Schedule'}
             </button>
           </form>
+        </div>
+      )}
+
+      {editingSchedule && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <form onSubmit={handleSaveScheduleEdit} className="w-full max-w-lg bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between pb-3 border-b border-border-grey">
+              <h2 className="font-headline text-headline-md text-graphite">Edit Schedule - {editingSchedule.routeName}</h2>
+              <button type="button" onClick={() => setEditingSchedule(null)} className="text-sage-text hover:text-graphite cursor-pointer">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md">Shift</span>
+                <select value={editForm.shift} onChange={(e) => setEditForm((f) => ({ ...f, shift: e.target.value as 'Morning Pickup' | 'Evening Drop-off' }))} className="px-3 py-2 rounded-md border border-border-grey text-body-md">
+                  <option value="Morning Pickup">Morning Pickup</option>
+                  <option value="Evening Drop-off">Evening Drop-off</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md">Status</span>
+                <select value={editForm.status} onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value as 'Active' | 'Paused' }))} className="px-3 py-2 rounded-md border border-border-grey text-body-md">
+                  <option value="Active">Active</option>
+                  <option value="Paused">Paused</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md">Departure time</span>
+                <input type="text" required value={editForm.departureTime} onChange={(e) => setEditForm((f) => ({ ...f, departureTime: e.target.value }))} className="px-3 py-2 rounded-md border border-border-grey text-body-md" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md">Expected arrival</span>
+                <input type="text" required value={editForm.estArrival} onChange={(e) => setEditForm((f) => ({ ...f, estArrival: e.target.value }))} className="px-3 py-2 rounded-md border border-border-grey text-body-md" />
+              </label>
+              <label className="sm:col-span-2 flex flex-col gap-1">
+                <span className="font-label text-label-md">Operating days</span>
+                <input type="text" value={editForm.operatingDays} onChange={(e) => setEditForm((f) => ({ ...f, operatingDays: e.target.value }))} className="px-3 py-2 rounded-md border border-border-grey text-body-md" />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setEditingSchedule(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+              <button type="submit" disabled={saving} className="px-4 py-2 rounded-md bg-electric-lime text-on-electric-lime border border-graphite/10 font-label text-label-md cursor-pointer disabled:opacity-60">
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {deletingSchedule && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-graphite/60 p-4 flex items-center justify-center">
+          <div className="w-full max-w-md bg-pure-white border border-border-grey rounded-lg p-6 flex flex-col gap-4">
+            <h3 className="font-headline text-headline-sm text-graphite">Delete Schedule</h3>
+            <p className="font-body text-body-md text-sage-text">
+              Delete the {deletingSchedule.shift} schedule for <span className="font-medium text-graphite">{deletingSchedule.routeName}</span> ({deletingSchedule.departureTime} departure)?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDeletingSchedule(null)} className="px-4 py-2 rounded-md border border-border-grey font-label text-label-md text-graphite cursor-pointer">Cancel</button>
+              <button type="button" disabled={saving} onClick={handleDeleteSchedule} className="px-4 py-2 rounded-md bg-coral text-on-coral font-label text-label-md cursor-pointer disabled:opacity-60">
+                {saving ? 'Deleting...' : 'Delete Schedule'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </AppShell>
